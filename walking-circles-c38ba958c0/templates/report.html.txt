@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#123e32">
+  <title>Walking Circles · Village CARE activity report</title>
+  <link rel="stylesheet" href="report.css">
+  <link rel="stylesheet" href="gallery.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to report</a>
+  <header class="masthead">
+    <div class="wrap mast-inner">
+      <a class="brand" href="./index.html" aria-label="Walking Circles report home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+        <span>Walking Circles</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a class="nav-text active" href="#main">Report</a>
+        <a class="nav-text" href="#gallery">Gallery</a>
+        <a class="organizer-link" href="./organise.html"><span class="icon" data-icon="calendar" aria-hidden="true"></span>Walk organizer</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="cover" aria-labelledby="cover-title">
+      <div class="cover-copy">
+        <p class="eyebrow cover-kicker"><span class="small-line"></span>Village CARE <span class="slash">/</span> Activity report</p>
+        <h1 id="cover-title">Walking<br><em>Circles</em></h1>
+        <p class="cover-intro">Two evening walks, four groups, and a chance to meet someone from another floor.</p>
+        <div class="cover-actions">
+          <a class="gallery-link" href="#gallery"><span class="icon" data-icon="gallery" aria-hidden="true"></span>Explore the gallery</a>
+          <a class="findings-link" href="#findings">Read the report</a>
+        </div>
+        <p class="cover-date"><span class="icon" data-icon="calendar" aria-hidden="true"></span><time datetime="2026-10-21">21 October 2026</time></p>
+        <span class="contours" aria-hidden="true"></span>
+      </div>
+      <figure class="cover-figure">
+        <img id="cover-photo" alt="Group A at the Village CARE podium">
+        <div class="cover-photo-shade"></div>
+        <figcaption>
+          <div class="photo-caption" aria-live="polite">
+            <span class="caption-location"><span class="icon" data-icon="pin" aria-hidden="true"></span>Village CARE podium</span>
+            <span id="cover-caption">Group A</span>
+          </div>
+          <div class="cover-switch">
+            <button type="button" id="cover-prev" aria-label="Previous group photo"><span class="icon" data-icon="prev"></span></button>
+            <span id="cover-position">1 / 4</span>
+            <button type="button" id="cover-next" aria-label="Next group photo"><span class="icon" data-icon="next"></span></button>
+          </div>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section aria-label="The October report in numbers" id="metrics" class="metrics" hidden>
+      <div id="metric-values" class="wrap metrics-grid"></div>
+    </section>
+
+    <section id="findings" class="report-section" aria-labelledby="report-title"><div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow"><span class="small-line"></span>October 2026</p>
+        <h2 id="report-title">Inside the report</h2>
+      </div>
+      <div class="report-layout">
+        <div id="report-tabs" role="tablist" aria-label="Report sections"></div>
+        <article id="report-panel" role="tabpanel" tabindex="0" class="report-panel"></article>
+      </div>
+    </div></section>
+
+    <section class="organize-section wrap" aria-labelledby="organize-title">
+      <div class="organize-band">
+        <div><p class="eyebrow"><span class="small-line"></span>Walk organizer</p>
+          <h2 id="organize-title">Arrange the next walk</h2>
+          <p>Choose a date and route, invite residents and peer facilitators, and keep the attendance and notes together.</p>
+        </div>
+        <div class="organize-actions">
+          <a class="primary-cta" href="./organise.html"><span class="icon" data-icon="calendar"></span>Open the organizer</a>
+          <a class="secondary-cta" href="./organise.html?view=join">Register or apply</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap">
+    <div><span class="footer-brand">Walking Circles</span><p>Village CARE · Innovation Creative Award 2025–2026</p></div>
+    <div class="footer-credits"><b>The Walking Circles team</b><p>Village CARE</p></div>
+  </div></footer>
+  <script src="report-data.js"></script>
+  <script src="gallery-data.js"></script>
+  <script src="report.js"></script>
+  <script src="gallery.js"></script>
+  <script>window.walkInstallLinks();</script>
+</body>
+</html>

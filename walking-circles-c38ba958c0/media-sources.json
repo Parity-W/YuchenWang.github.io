@@ -1,0 +1,868 @@
+{
+  "source": "Walking Circles activity report presentation",
+  "figures": 37,
+  "description": "Each entry maps one photographed scene, video, poster frame, or thumbnail to its source slide and the existing AES-GCM ciphertext parts in playback order. The SHA-256 digest identifies the decoded web-optimized media file.",
+  "assets": {
+    "assets/campus-concourse.webp": {
+      "figure": "campus-concourse",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 168954,
+      "clearSHA256": "821033a36f3718a244f039b802c0dafdfb6a38e677947f09ac6858f83cc5d327",
+      "parts": [
+        "data/eb1fc84d5081f700356ff9217b944e17f6c0.bin"
+      ]
+    },
+    "assets/circle-exercise.webp": {
+      "figure": "circle-exercise",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 98592,
+      "clearSHA256": "77087404cd5045aadbdc6d4d92cbae19ed79a8483cf687694170f675ed3e2001",
+      "parts": [
+        "data/9bee79bfc33ee09976e1d4c7e51ed9495dd4.bin"
+      ]
+    },
+    "assets/court-selfie.webp": {
+      "figure": "court-selfie",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 182476,
+      "clearSHA256": "aa13d5a6bd93d8a9b5824e73b9b664c16b562896a116928e9289b280a790db66",
+      "parts": [
+        "data/b5f2c735089d806608a2620bdb125a0b00a4.bin"
+      ]
+    },
+    "assets/courtside-path.webp": {
+      "figure": "courtside-path",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 203492,
+      "clearSHA256": "eef4e081f300a9de53eded56d71f66e3df1cf3ffd0fef7ab01a7a44a4169ef7c",
+      "parts": [
+        "data/81acdcdd6bb9371d064eb98efff03df09d3b.bin"
+      ]
+    },
+    "assets/covered-passage.webp": {
+      "figure": "covered-passage",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 142724,
+      "clearSHA256": "8ed48e1b44cff8034fa2813c7aa513ac504961b6bdced4649f873e52c4cd0c35",
+      "parts": [
+        "data/497816857d3043824a914c4529e79acf5b5d.bin"
+      ]
+    },
+    "assets/covered-walkway.webp": {
+      "figure": "covered-walkway",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 204148,
+      "clearSHA256": "aded44f78ee6d94cd304f6ffcecd6f5351e28f69b49d9905ad53a9f74fa21f97",
+      "parts": [
+        "data/a0c8b9e58ca01da15e6c93c7ab82404f496b.bin"
+      ]
+    },
+    "assets/display-corridor.webp": {
+      "figure": "display-corridor",
+      "slide": 5,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 127330,
+      "clearSHA256": "56674982076382927c4d7f0447b168c17d4e03ff3d6d91d0ea8a9df7ce0dc8d5",
+      "parts": [
+        "data/4b702dcd84918f2c4dadf6f2922e2c3c6fec.bin"
+      ]
+    },
+    "assets/escalator-route.webp": {
+      "figure": "escalator-route",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 144696,
+      "clearSHA256": "eefa23c1dd645e21ecede0b783326221617ac61235625d7ae87a3a49984d10c8",
+      "parts": [
+        "data/b9c2e0ba104efb672c3986e96c9c9410443b.bin"
+      ]
+    },
+    "assets/escalator-walkers.webp": {
+      "figure": "escalator-walkers",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 156426,
+      "clearSHA256": "6c8374b44b3dcc55b95da7558f1cc5fd32a8768746176d793276e7e93a3ae871",
+      "parts": [
+        "data/70e4f4d8bdef1c43a88fb81c2d7e333dc15e.bin"
+      ]
+    },
+    "assets/evening-conversation.webp": {
+      "figure": "evening-conversation",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 85870,
+      "clearSHA256": "15c1c80f98b9dea495bcaa46e8e4ff9b4f2d236685cecc45baf41dd28e60ab85",
+      "parts": [
+        "data/7e5ecccb1e85c2fa250ce8cf0ceb56c78a69.bin"
+      ]
+    },
+    "assets/facilitator-exchange.webp": {
+      "figure": "facilitator-exchange",
+      "slide": 9,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 66410,
+      "clearSHA256": "0d9d5f1da1b3206971729ff4161c278d0d67770a6fc2addb580ed8a567486b71",
+      "parts": [
+        "data/ce0179f284e22e358e917bfe44503918c626.bin"
+      ]
+    },
+    "assets/facilitator-workshop.webp": {
+      "figure": "facilitator-workshop",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 79392,
+      "clearSHA256": "0fc2b434a95e924d75fa2847d23f0229c16651d105792adc79f4c018ce9d8b79",
+      "parts": [
+        "data/819b6aacb480f367aefdda6c2665bd1595a4.bin"
+      ]
+    },
+    "assets/facilitators-together.webp": {
+      "figure": "facilitators-together",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 93486,
+      "clearSHA256": "2acf52cd6fd5780338e82bbdbf453bc82e0e64f993cee33654b641d6d9f14e1c",
+      "parts": [
+        "data/30f63f3e1716bdfae0d87f59f3c40380e4b1.bin"
+      ]
+    },
+    "assets/group-a.webp": {
+      "figure": "group-a",
+      "slide": 2,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 278116,
+      "clearSHA256": "a604486eab0e0ccfd23911361abc3774ef5a79fd7151dd879e51e16d29df0380",
+      "parts": [
+        "data/3849bd01178d27e57ea8e761fa497b3fd696.bin"
+      ]
+    },
+    "assets/group-b.webp": {
+      "figure": "group-b",
+      "slide": 2,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 252726,
+      "clearSHA256": "6eac5c2996821afa9378827ed572cb8a24c3f638a0e788828d5ae6eb6eb9cae8",
+      "parts": [
+        "data/6affc6a10b55a140e88f493ce603909717d4.bin"
+      ]
+    },
+    "assets/group-c.webp": {
+      "figure": "group-c",
+      "slide": 2,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 145110,
+      "clearSHA256": "46490faa95b74b6cb92413610fc0c33416f4cf14d6b51637678cf12e69dac6dc",
+      "parts": [
+        "data/90d430087ef1a1bf9ba09fd46aa69fefa228.bin"
+      ]
+    },
+    "assets/group-d.webp": {
+      "figure": "group-d",
+      "slide": 2,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 230428,
+      "clearSHA256": "5c13fb06192b7cb095da8a44ed2d942e1959b55523f061eea99c37f395771dea",
+      "parts": [
+        "data/cb8e606df0131ea3d34b5102578d73e53ff3.bin"
+      ]
+    },
+    "assets/indoor-route.webp": {
+      "figure": "indoor-route",
+      "slide": 5,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 185046,
+      "clearSHA256": "9f97e6d00dbef74d0608565d448dc2d64d596dd10f90365233627f0fbe7bfd9c",
+      "parts": [
+        "data/3d3a2fcd7bec9753f064b1a45a79741e7488.bin"
+      ]
+    },
+    "assets/lecture-room-clip.mp4": {
+      "figure": "lecture-room-clip",
+      "slide": 5,
+      "role": "video",
+      "type": "video/mp4",
+      "clearBytes": 2888255,
+      "clearSHA256": "0e9a851eb394bf46be38b2aa3dca55e92768c8a01ba30f3958e2dca4bc6c537d",
+      "parts": [
+        "data/fcbb993025fb0a48c50b39ccb8e76c2a1b85.bin",
+        "data/4bcec4f2ef75733d4c74b80f05daa47c9524.bin",
+        "data/9ede288b175ec9a26057f06afd1664dbb00f.bin",
+        "data/98a7dada7fe1464b5803e12dfe66d3c1f6fc.bin",
+        "data/03a91ebc373991f245598494d26f5ebd68d1.bin",
+        "data/f1a0ee24e00b957379182692eb40f3641473.bin"
+      ]
+    },
+    "assets/lecture-room-clip.webp": {
+      "figure": "lecture-room-clip",
+      "slide": 5,
+      "role": "video poster",
+      "type": "image/webp",
+      "clearBytes": 44936,
+      "clearSHA256": "638632627e0728209560f6f54cd30a7d0bd5a804e12dfd81a0006088a08ef2bc",
+      "parts": [
+        "data/c3095b332673027697c570638c106ee1f37f.bin"
+      ]
+    },
+    "assets/lecture-room-selfie.webp": {
+      "figure": "lecture-room-selfie",
+      "slide": 5,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 145560,
+      "clearSHA256": "21574ae6a059d2cb352443cb9c0ce489ef988c12618b9dc0452039536a8538b3",
+      "parts": [
+        "data/8a0b013df8df4a21d07cb18aa05b3fe4d531.bin"
+      ]
+    },
+    "assets/outdoor-briefing.webp": {
+      "figure": "outdoor-briefing",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 107240,
+      "clearSHA256": "46e3b07485e993bb90645df7c7aebf6610b56df46129ffa37c46be205650ec19",
+      "parts": [
+        "data/c58d214366e94e18323461ded562f6426b89.bin"
+      ]
+    },
+    "assets/outdoor-circle.webp": {
+      "figure": "outdoor-circle",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 78332,
+      "clearSHA256": "1b4d50a303ef4b16a35474ff9cbf9c6f9a3a216e94bf95938a0f00146bbad3ac",
+      "parts": [
+        "data/b50cfa8852f82509a951643513f9c7e646a7.bin"
+      ]
+    },
+    "assets/park-lamps.webp": {
+      "figure": "park-lamps",
+      "slide": 5,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 243726,
+      "clearSHA256": "5a475893fd49e32984c6187126f9e4f4a29375770464ced3fbea90cd821fc0ef",
+      "parts": [
+        "data/240dc1212775d4a3d56935c8033188456419.bin"
+      ]
+    },
+    "assets/podium-briefing.webp": {
+      "figure": "podium-briefing",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 179084,
+      "clearSHA256": "515c354469526792def57bdf391a0f489dcdd572d3b2cd11129541fbcb760868",
+      "parts": [
+        "data/c5790c79447595c0814bea96efac3bf26624.bin"
+      ]
+    },
+    "assets/podium-clip.mp4": {
+      "figure": "podium-clip",
+      "slide": 4,
+      "role": "video",
+      "type": "video/mp4",
+      "clearBytes": 3964206,
+      "clearSHA256": "44a08f933328e05b00fc1bddb94e3211b662892d10bb47c9b47f513f516e06c7",
+      "parts": [
+        "data/ff1bee05f2b71cd852616b6ef962ee22729e.bin",
+        "data/a0e629edeee09d90098acc57be959f4c93bf.bin",
+        "data/c04c4dea1929bf29214bf2a70c44c650e206.bin",
+        "data/104be61db298ce9733d63b6283d3955ca29f.bin",
+        "data/e41d586fa3defcaffe8d724e26e6e88deec7.bin",
+        "data/9e3c1ad139b627d592b1e3d02f75ea0fc5ca.bin",
+        "data/8ab378d90a8fc1baf75f26c71c7cd8a63cea.bin",
+        "data/06da482636791e825331a932e1357f614b66.bin"
+      ]
+    },
+    "assets/podium-clip.webp": {
+      "figure": "podium-clip",
+      "slide": 4,
+      "role": "video poster",
+      "type": "image/webp",
+      "clearBytes": 90296,
+      "clearSHA256": "6252d8902430b75fa78509903c7ab80c663d8aff583c2feb37c8d42875df3f48",
+      "parts": [
+        "data/d2cdc7f2ac6f8cffb7b62362478a0c63a87a.bin"
+      ]
+    },
+    "assets/podium-selfie.webp": {
+      "figure": "podium-selfie",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 130706,
+      "clearSHA256": "23ea8a062fa6bc711f3a6737ef66ea7fc8aacf144be0c26d907ba7678865bd79",
+      "parts": [
+        "data/1a0dbf0951cc4b53e1390f1fb2ed625c709d.bin"
+      ]
+    },
+    "assets/podium-welcome.webp": {
+      "figure": "podium-welcome",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 199184,
+      "clearSHA256": "6b65310acce47fdf835028234b2372dede50fd8682e60e85bca46832530e453d",
+      "parts": [
+        "data/a7a0208f94747e298235d9b100137fd05ce5.bin"
+      ]
+    },
+    "assets/red-railing.webp": {
+      "figure": "red-railing",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 251588,
+      "clearSHA256": "541e6ec2883941f8ec2eab1e69096f133c9ea9992f80472d086990f1df6c0d94",
+      "parts": [
+        "data/f6fab2d66414f8233903f8d836c2f4772d82.bin"
+      ]
+    },
+    "assets/seated-discussion.webp": {
+      "figure": "seated-discussion",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 156618,
+      "clearSHA256": "9e7f27454b7988d0bce37a7b5570c9a9baa1503abb9fcf4ec28462151b260119",
+      "parts": [
+        "data/73c9a72e4f692b061b0aeaf1617830fd79de.bin"
+      ]
+    },
+    "assets/seating-clip.mp4": {
+      "figure": "seating-clip",
+      "slide": 4,
+      "role": "video",
+      "type": "video/mp4",
+      "clearBytes": 1060728,
+      "clearSHA256": "db44a62d10291350779bcb4f38008dd4576c3afa09111d678b473ce1b22b2008",
+      "parts": [
+        "data/0e9f99c28c94380e40757f929940bf998e02.bin",
+        "data/75995abb8ee6394619a22ebdde6b55c2d574.bin",
+        "data/4f2a4f427de49b875541a0b259f6fd1a5c28.bin"
+      ]
+    },
+    "assets/seating-clip.webp": {
+      "figure": "seating-clip",
+      "slide": 4,
+      "role": "video poster",
+      "type": "image/webp",
+      "clearBytes": 37148,
+      "clearSHA256": "7cb7e3bbb193a879288693888663aa9e85adb53779639f4206c0465da7ef203f",
+      "parts": [
+        "data/b1a15183800a146654c6cadfd74a1c36676d.bin"
+      ]
+    },
+    "assets/sports-court-group.webp": {
+      "figure": "sports-court-group",
+      "slide": 5,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 145310,
+      "clearSHA256": "d1ab1748da2a5ae6deecab02e9da5e96496bd3040259fbb2d480fb8db9e3f859",
+      "parts": [
+        "data/60e0be2f22df38dd5a80a3045cff3ab114bc.bin"
+      ]
+    },
+    "assets/thumbs/campus-concourse.webp": {
+      "figure": "campus-concourse",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 41482,
+      "clearSHA256": "ae4315b9020cbf25454eec35eefd6dbe36e664b23b5cca7d5cded87737a6ec04",
+      "parts": [
+        "data/7e254084c2d7c51a6ed359dcf77954e7c5d6.bin"
+      ]
+    },
+    "assets/thumbs/circle-exercise.webp": {
+      "figure": "circle-exercise",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 22916,
+      "clearSHA256": "9f81c110f902d5a8e74769c8439094c11e671fc27038bd708fd15f551d346d2b",
+      "parts": [
+        "data/28ca3e27fa352e58267041bf3be96d594230.bin"
+      ]
+    },
+    "assets/thumbs/court-selfie.webp": {
+      "figure": "court-selfie",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 45228,
+      "clearSHA256": "2d3c7be0ae3666a23e7a262b78e71c90d5364a6db7f16137cbd7bcd8b9527202",
+      "parts": [
+        "data/359ba030472f65d9a363f4315ecb177d805b.bin"
+      ]
+    },
+    "assets/thumbs/courtside-path.webp": {
+      "figure": "courtside-path",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 48458,
+      "clearSHA256": "611577659d47f88164fa55ae2c7140642e43347471f60c8cc99d81e58a87697a",
+      "parts": [
+        "data/d54634430858833d9a143d5d42e84c352f70.bin"
+      ]
+    },
+    "assets/thumbs/covered-passage.webp": {
+      "figure": "covered-passage",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 34136,
+      "clearSHA256": "ef552f726cdb092db32b53f72698dbab019ad103c33b182f55f1c808fab6ce81",
+      "parts": [
+        "data/c95aae12271508fff093c403b1d5a0b1e1df.bin"
+      ]
+    },
+    "assets/thumbs/covered-walkway.webp": {
+      "figure": "covered-walkway",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 38506,
+      "clearSHA256": "d4ccb51f8f064555a5c83efb5c83dd42d56a6478bed938fdcbf9c0e5ff5989c6",
+      "parts": [
+        "data/4135902008cb340266d2c07cc216d156de79.bin"
+      ]
+    },
+    "assets/thumbs/display-corridor.webp": {
+      "figure": "display-corridor",
+      "slide": 5,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 26320,
+      "clearSHA256": "a4348ba28a20f47608001a25b27b5dead004e24b05bca7eecddcaa2c1fba68d7",
+      "parts": [
+        "data/95f475b9bcaf77e5e59a7aec93ab93ba6d4d.bin"
+      ]
+    },
+    "assets/thumbs/escalator-route.webp": {
+      "figure": "escalator-route",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 32634,
+      "clearSHA256": "009c5c45e0300dc47b432a8a6626c6d5fdc7122c26942266681bad906b79fd49",
+      "parts": [
+        "data/bb8d4ce112c37bb51769f7421386a5afdd18.bin"
+      ]
+    },
+    "assets/thumbs/escalator-walkers.webp": {
+      "figure": "escalator-walkers",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 40854,
+      "clearSHA256": "f85a04e5e7112de4d88793c3d56c36dfceaa2f3cff2d0dc7077027e6cbd630ef",
+      "parts": [
+        "data/c3867291a59498d9c29db47ce6be2ddd6f8b.bin"
+      ]
+    },
+    "assets/thumbs/evening-conversation.webp": {
+      "figure": "evening-conversation",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 20216,
+      "clearSHA256": "286d5d7fef8fe6b14ab5bb6ca9bf4e2e976f176bd9aa12cbbf9952fabe86175e",
+      "parts": [
+        "data/32344d1c47679fbdce3f667afeb62ec05bd7.bin"
+      ]
+    },
+    "assets/thumbs/facilitator-exchange.webp": {
+      "figure": "facilitator-exchange",
+      "slide": 9,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 16094,
+      "clearSHA256": "55c7f8e1d534ba12dda98fc64b90100531062c8bd0397ab4b233724b7586d939",
+      "parts": [
+        "data/eef122fbcfc9a3174e03ec5636fa3c1ba51f.bin"
+      ]
+    },
+    "assets/thumbs/facilitator-workshop.webp": {
+      "figure": "facilitator-workshop",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 17786,
+      "clearSHA256": "7117e82a96649644b7499295b4ffadba454513b0a6bf3b8e859b4c2401b22982",
+      "parts": [
+        "data/6670ba48141e126f96fd172fef9b13845191.bin"
+      ]
+    },
+    "assets/thumbs/facilitators-together.webp": {
+      "figure": "facilitators-together",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 21416,
+      "clearSHA256": "3ebf24e37f06e5ba72d337753ae6089ad7e4a17cd2ceeae2bb20b9f0b3de4f60",
+      "parts": [
+        "data/2b18d52047e12aa371253b555560e771b518.bin"
+      ]
+    },
+    "assets/thumbs/group-a.webp": {
+      "figure": "group-a",
+      "slide": 2,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 38118,
+      "clearSHA256": "1b1c28f7d5ce67ef2dc624280b04675ab54b72c41c067a30e39ff9fd411064d3",
+      "parts": [
+        "data/0b99c1efcb96bb51630724906f19e405a5ad.bin"
+      ]
+    },
+    "assets/thumbs/group-b.webp": {
+      "figure": "group-b",
+      "slide": 2,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 42748,
+      "clearSHA256": "830cdf2da43cd90cd0b03bf76a3416ee2b6ccf4d1fc8af6c9f693ed150fa6ccc",
+      "parts": [
+        "data/a4c611a6967c17c84007d9f31ea1702b5534.bin"
+      ]
+    },
+    "assets/thumbs/group-c.webp": {
+      "figure": "group-c",
+      "slide": 2,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 27592,
+      "clearSHA256": "ba50cfb57f3c1ffbabef9b3f72e9ab6c8e04be8f3e381f114ccd4d2d8bb9bafe",
+      "parts": [
+        "data/7bf6f3e768b6a5e986f85c3a3b68fd0763ed.bin"
+      ]
+    },
+    "assets/thumbs/group-d.webp": {
+      "figure": "group-d",
+      "slide": 2,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 29846,
+      "clearSHA256": "72417a5f8dc46dbe66c89c92440db1928430165f0a69b6d9946fe4497b614783",
+      "parts": [
+        "data/1979141796baeb741efaf89aff4e62dc63da.bin"
+      ]
+    },
+    "assets/thumbs/indoor-route.webp": {
+      "figure": "indoor-route",
+      "slide": 5,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 33788,
+      "clearSHA256": "8f287be4abb6254bbaf4b770bfd15b31fa100b59098a9b6455acec695c8f0bb3",
+      "parts": [
+        "data/be43681b66799ce436ed02ea63f114dfc37c.bin"
+      ]
+    },
+    "assets/thumbs/lecture-room-clip.webp": {
+      "figure": "lecture-room-clip",
+      "slide": 5,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 23736,
+      "clearSHA256": "da6c93c3c1b253f37d1fb7a3fd30933b8261989e7b4460ba5ea7050507f5cef3",
+      "parts": [
+        "data/6b86eaa12f7295d3d44fd6f86dd8fc310cc2.bin"
+      ]
+    },
+    "assets/thumbs/lecture-room-selfie.webp": {
+      "figure": "lecture-room-selfie",
+      "slide": 5,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 42440,
+      "clearSHA256": "532d984f9a0dd9a5a0248e34f4d2f41bad92944ec3a0971d1ac117ba57a6cfee",
+      "parts": [
+        "data/641bca4256541f8e6e92fbcf3eb88370e705.bin"
+      ]
+    },
+    "assets/thumbs/outdoor-briefing.webp": {
+      "figure": "outdoor-briefing",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 26400,
+      "clearSHA256": "151c278f17fde382a30c7f6fc550430a38753bb97c94678f38bbedc3c4176719",
+      "parts": [
+        "data/8b58dde2c5120ad1a3c04b6735a786c5e552.bin"
+      ]
+    },
+    "assets/thumbs/outdoor-circle.webp": {
+      "figure": "outdoor-circle",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 17666,
+      "clearSHA256": "5a6689e96e1f4aea2d7a7b3f0156242534c0edfc78ea93ef5a96f2dc43348e3e",
+      "parts": [
+        "data/64a314b41d20c25525e150ff9a07af286652.bin"
+      ]
+    },
+    "assets/thumbs/park-lamps.webp": {
+      "figure": "park-lamps",
+      "slide": 5,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 51056,
+      "clearSHA256": "837b2001ed0e934ad50b6b9b9bc08ea7d2e95acd00c2e64162c8ce25b89496d6",
+      "parts": [
+        "data/b60f016cc97bd745a2affd24dbe29acc25e5.bin"
+      ]
+    },
+    "assets/thumbs/podium-briefing.webp": {
+      "figure": "podium-briefing",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 27922,
+      "clearSHA256": "b7d93c72a5f52aed8e3a7a4949b044918d6b4729497011a7db980a897d8ca846",
+      "parts": [
+        "data/6a1eeff6ac848746d06ae4dd7dc15c84910c.bin"
+      ]
+    },
+    "assets/thumbs/podium-clip.webp": {
+      "figure": "podium-clip",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 34492,
+      "clearSHA256": "a64c89ff93b1e0a6fdb35ef2bfb03b0a597eb297018a1ae30b7d82465a32d198",
+      "parts": [
+        "data/54c66d780ea3a7c89cb4884c7dfb1fad129b.bin"
+      ]
+    },
+    "assets/thumbs/podium-selfie.webp": {
+      "figure": "podium-selfie",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 24266,
+      "clearSHA256": "bf9fce7897f099316083b377c730f487fc802e64482ee1f1613c17de004ece80",
+      "parts": [
+        "data/2dec6cd66f7c8bed535802378d9ec3b4ff49.bin"
+      ]
+    },
+    "assets/thumbs/podium-welcome.webp": {
+      "figure": "podium-welcome",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 38030,
+      "clearSHA256": "a7c34317f759b5582a6b748c2ff82c47bb98fe06111b3a5cbc037cefff54263a",
+      "parts": [
+        "data/0e7a0ee6a058ba330a4400125051d6181e38.bin"
+      ]
+    },
+    "assets/thumbs/red-railing.webp": {
+      "figure": "red-railing",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 46682,
+      "clearSHA256": "9b9d9008fb7ee9d522298d09c6f85bd7b02f03437c70b2217e0d9081ecc2bc44",
+      "parts": [
+        "data/a91653e3443fb6e4a85778d5ef603347016d.bin"
+      ]
+    },
+    "assets/thumbs/seated-discussion.webp": {
+      "figure": "seated-discussion",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 29650,
+      "clearSHA256": "79a34646f1faa014bc1501eb4f10583145e816df209c43ef812b072cdffc6db1",
+      "parts": [
+        "data/bd426bf3f3e462b2ece8750d87d070f3b1b1.bin"
+      ]
+    },
+    "assets/thumbs/seating-clip.webp": {
+      "figure": "seating-clip",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 23630,
+      "clearSHA256": "5394717185860b6a43e73e93e81fd9ab0a99efaf13a71c7f40338a27f47cccf9",
+      "parts": [
+        "data/05eb739d0eab485b02b44e9beda24f734280.bin"
+      ]
+    },
+    "assets/thumbs/sports-court-group.webp": {
+      "figure": "sports-court-group",
+      "slide": 5,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 36630,
+      "clearSHA256": "9f05aadaa3f4737c7589b584032714cda4cb780c6d16abd2d1871f3f424d14d7",
+      "parts": [
+        "data/99be4f0aac4df395108a7df44f3c36084d70.bin"
+      ]
+    },
+    "assets/thumbs/trees-at-night.webp": {
+      "figure": "trees-at-night",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 55902,
+      "clearSHA256": "983cb3f8ff107f32290a320b4d23664236b952b68ac7681ce9aa2d0b26df805d",
+      "parts": [
+        "data/d1c515d888ff32c9268af0d0f433242b9ea2.bin"
+      ]
+    },
+    "assets/thumbs/village-care-podium.webp": {
+      "figure": "village-care-podium",
+      "slide": 1,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 18464,
+      "clearSHA256": "c86d8666edf7f47f035867c62dfc808f3f727f61e19236f15eb46804c5c02812",
+      "parts": [
+        "data/7a93991db99f912a1542ecaac3003c4e8907.bin"
+      ]
+    },
+    "assets/thumbs/walkers-selfie.webp": {
+      "figure": "walkers-selfie",
+      "slide": 5,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 43098,
+      "clearSHA256": "4d7f86e1d03155bfcd973eec772a46aa366325938e73b3940b06e67a9f27b9dc",
+      "parts": [
+        "data/e253e623446f48c5506cef8682ad5d1aa2d6.bin"
+      ]
+    },
+    "assets/thumbs/walking-circles-posters.webp": {
+      "figure": "walking-circles-posters",
+      "slide": 6,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 34110,
+      "clearSHA256": "831dcf0afca8949b99d28cdba88f0f19953ad8e3e2fafb9327f312f378fc93fb",
+      "parts": [
+        "data/99551fb90acaeba79e78e85d97aa3c86a6ac.bin"
+      ]
+    },
+    "assets/thumbs/workshop-group.webp": {
+      "figure": "workshop-group",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 35270,
+      "clearSHA256": "7a031d5b106ed57de9e4cc27238d6e1eb93699c5e851ff43ced5282d1289a4d2",
+      "parts": [
+        "data/a6c4387a6344bb766e2d2bd76dddffeeec3d.bin"
+      ]
+    },
+    "assets/thumbs/workshop-screen.webp": {
+      "figure": "workshop-screen",
+      "slide": 4,
+      "role": "thumbnail",
+      "type": "image/webp",
+      "clearBytes": 34986,
+      "clearSHA256": "7d6e688b01eb73d3b38c92063c3c4de88d057414f4084eec1d45e6890480bd1b",
+      "parts": [
+        "data/26e6d5ba8231fe3aae8ca908df27d929c5d8.bin"
+      ]
+    },
+    "assets/trees-at-night.webp": {
+      "figure": "trees-at-night",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 252020,
+      "clearSHA256": "dc72b375d44c2ec1d95c5a203b962c9376e63ad71d3b8b11680710c55c46ec1a",
+      "parts": [
+        "data/ee0552222840967701e2692a58afb43fde1f.bin"
+      ]
+    },
+    "assets/village-care-podium.webp": {
+      "figure": "village-care-podium",
+      "slide": 1,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 105762,
+      "clearSHA256": "a74399f09ba9bc4d68da9b6c1aac277c56229a27746dfb7e966ddfd823115577",
+      "parts": [
+        "data/bcfc05f5037d4814e611e252ae72405c4e06.bin"
+      ]
+    },
+    "assets/walkers-selfie.webp": {
+      "figure": "walkers-selfie",
+      "slide": 5,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 174384,
+      "clearSHA256": "765388745e7388891fad3a0dd9213017787c63db246a2643a94584fed3275ca2",
+      "parts": [
+        "data/b59a1762195d2a3644ad8fc6e4af81de8572.bin"
+      ]
+    },
+    "assets/walking-circles-posters.webp": {
+      "figure": "walking-circles-posters",
+      "slide": 6,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 196174,
+      "clearSHA256": "0fe4ebfac1dfe5f70480a4b619e378de02e6f832609311d678c32c7ee3a93e52",
+      "parts": [
+        "data/5bf7d5ef975263268e8e473d9ea2187da5a8.bin"
+      ]
+    },
+    "assets/workshop-group.webp": {
+      "figure": "workshop-group",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 163888,
+      "clearSHA256": "a5c1ea790fb89748fd62c6259fcdb9e6d7969dbfdbdb5378092090397a8f0a8f",
+      "parts": [
+        "data/47cf6a909106c3dc9614a71bcebc5180b37c.bin"
+      ]
+    },
+    "assets/workshop-screen.webp": {
+      "figure": "workshop-screen",
+      "slide": 4,
+      "role": "photograph",
+      "type": "image/webp",
+      "clearBytes": 149102,
+      "clearSHA256": "60e274070f2d5d20ddca529aa5587758a4aeb1cc11ab2939856cfdb6fdf8b956",
+      "parts": [
+        "data/bee4138ff0a8da5ea948182c694deb4f5a7f.bin"
+      ]
+    }
+  }
+}
