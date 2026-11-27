@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#173e33">
+<meta name="theme-color" content="#681b36">
 <title>Walk planner · Walking Circles</title>
-<link rel="stylesheet" href="./planner.css">
-<script src="./planner.js" defer></script>
+<link rel="stylesheet" href="./planner.css?v=8145fa0860c3">
+<script src="./planner.js?v=28edda883315" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
