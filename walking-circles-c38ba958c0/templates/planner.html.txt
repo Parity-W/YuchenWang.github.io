@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#681b36">
 <title>Walk planner · Walking Circles</title>
-<link rel="stylesheet" href="./planner.css?v=8145fa0860c3">
+<link rel="stylesheet" href="./planner.css?v=3d402bc7058e">
 <script src="./planner.js?v=28edda883315" defer></script>
 </head>
 <body>

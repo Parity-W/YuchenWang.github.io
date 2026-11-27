@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#681b36">
   <title>Walking Circles · Village CARE activity report</title>
-  <link rel="stylesheet" href="report.css?v=f0490b44bd1e">
-  <link rel="stylesheet" href="gallery.css?v=e2cfe274f55f">
+  <link rel="stylesheet" href="report.css?v=5d384059b5db">
+  <link rel="stylesheet" href="gallery.css?v=0f05679651ef">
 </head>
 <body>
   <a class="skip" href="#main">Skip to report</a>
@@ -67,10 +67,6 @@
         <h2 id="funding-title">Inclusiveness and Cultural Exchange</h2>
         <p>Two walkers discovered they were in the same class. On the campus loop and the walk to Kowloon Tsai Park, peer facilitators helped residents meet people outside their usual circles. Residents could start a conversation in a small group or walk quietly alongside someone new.</p>
         <p>The Walking Circles team applied for funding under the <a href="https://sa.hkbu.edu.hk/en/accm/residential-life/Innovation-and-Creative-Award.html" target="_blank" rel="noopener noreferrer">Innovation Creative Award Scheme</a>, choosing Inclusiveness and Cultural Exchange as its theme. The Hong Kong Jockey Club funds the scheme.</p>
-        <div class="funding-marks" aria-label="Village CARE and College 4">
-          <img class="village-logo" src="branding/village-care.webp" width="692" height="306" alt="Village CARE · Creative Arena for Residential Education" loading="lazy">
-          <img class="college-logo" src="branding/college-4.webp" width="1027" height="206" alt="College Four" loading="lazy">
-        </div>
       </div>
       <figure class="award-material">
         <a class="award-poster" href="branding/award-poster.webp" target="_blank" rel="noopener noreferrer" aria-label="View the full Innovation Creative Award poster">
@@ -79,6 +75,28 @@
         </a>
         <figcaption><a href="branding/award-poster-hd.webp" target="_blank" rel="noopener noreferrer">HKBU high-resolution edition</a></figcaption>
       </figure>
+      <div class="funding-marks" role="group" aria-label="Organisations featured on the activity and award materials">
+        <div class="credit-group credit-university" role="group" aria-labelledby="credit-university-label">
+          <p class="credit-label" id="credit-university-label">University and student affairs</p>
+          <div class="credit-logos">
+            <img class="hkbu-logo" src="branding/hkbu.webp" width="1415" height="268" alt="Hong Kong Baptist University" loading="lazy" decoding="async">
+            <img class="student-affairs-logo" src="branding/student-affairs.webp" width="775" height="233" alt="Office of Student Affairs" loading="lazy" decoding="async">
+          </div>
+        </div>
+        <div class="credit-group credit-community" role="group" aria-labelledby="credit-community-label">
+          <p class="credit-label" id="credit-community-label">Residential community</p>
+          <div class="credit-logos">
+            <img class="village-logo" src="branding/village-care.webp" width="692" height="306" alt="Village CARE · Creative Arena for Residential Education" loading="lazy" decoding="async">
+            <img class="college-logo" src="branding/college-4.webp" width="1027" height="206" alt="College Four" loading="lazy" decoding="async">
+          </div>
+        </div>
+        <div class="credit-group credit-funder" role="group" aria-labelledby="credit-funder-label">
+          <p class="credit-label" id="credit-funder-label">Award scheme funder</p>
+          <div class="credit-logos">
+            <img class="jockey-logo" src="branding/jockey-club.webp" width="892" height="323" alt="The Hong Kong Jockey Club" loading="lazy" decoding="async">
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="gallery-section wrap" id="gallery" aria-labelledby="gallery-title">
