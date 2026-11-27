@@ -103,7 +103,7 @@
       window.location.assign('../doc/CV_template.pdf');
       return;
     }
-    error.textContent = '密码错误，请重试。';
+    error.textContent = document.documentElement.lang === 'en' ? 'Incorrect password. Please try again.' : '密码错误，请重试。';
     input.setAttribute('aria-invalid', 'true');
     input.focus();
     input.select();
