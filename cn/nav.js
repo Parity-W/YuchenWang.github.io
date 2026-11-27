@@ -1,4 +1,4 @@
-document.writeln("		<nav>");
+document.writeln("		<nav class=\"site-navigation\" aria-label=\"主要导航\">");
 document.writeln("    		<ul>");
 document.writeln("        		<li><a href=\"../cn/index.html\">主页</a></li>");
 document.writeln("        		<li><a href=\"doc.html\">学术</a></li>");

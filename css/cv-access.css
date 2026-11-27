@@ -15,7 +15,10 @@
 #cv-password-dialog {
   box-sizing: border-box;
   width: min(24rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.5rem;
   border: 2px solid #5e4e2a;
   border-radius: 14px;
@@ -80,4 +83,14 @@
 #cv-password-dialog button[type="button"] {
   background: transparent;
   color: #5e4e2a;
+}
+
+@media (max-width: 480px) {
+  #cv-password-dialog {
+    padding: 1.25rem;
+  }
+
+  .cv-password-actions button {
+    flex: 1;
+  }
 }

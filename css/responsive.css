@@ -1,0 +1,192 @@
+/* Personal pages adapt to the viewport and touch input on iOS and Android. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  overflow-wrap: anywhere;
+}
+
+img, video, iframe {
+  max-width: 100%;
+}
+
+img, video {
+  height: auto;
+}
+
+.blurb {
+  display: flow-root;
+}
+
+.profile-portrait {
+  float: right;
+  width: 319px;
+  max-width: 42%;
+  margin: 0 0 1.5rem 1.5rem;
+}
+
+.profile-portrait img {
+  display: block;
+  width: 100%;
+}
+
+.education-logo {
+  float: right;
+  margin: 0 0 1rem 1rem;
+}
+
+.site-footer {
+  clear: both;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.site-footer table {
+  max-width: 100%;
+}
+
+a:focus-visible {
+  outline: 3px solid #5e4e2a;
+  outline-offset: 4px;
+}
+
+@media (max-width: 1024px) {
+  body {
+    box-sizing: border-box;
+    width: auto;
+    margin: clamp(9rem, 28vw, 20rem) 0 3rem;
+    padding: 0 1.25rem;
+    padding-right: max(1.25rem, env(safe-area-inset-right));
+    padding-left: max(1.25rem, env(safe-area-inset-left));
+    padding-bottom: env(safe-area-inset-bottom);
+    background-size: 100% clamp(12rem, 42vw, 32rem);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif;
+  }
+
+  h1 {
+    font-size: clamp(1.65rem, 4.5vw, 2rem);
+    line-height: 1.4;
+  }
+
+  h2 {
+    font-size: 1.4rem;
+    line-height: 1.45;
+  }
+
+  h3 {
+    font-size: 1.15rem;
+    line-height: 1.55;
+  }
+
+  p, ul li, ol li {
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+
+  ul, ol {
+    padding-left: 1.4rem;
+  }
+
+  nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin: 0;
+    padding: 0;
+    font-family: inherit;
+    font-size: 1rem;
+  }
+
+  nav ul li {
+    display: block;
+    margin: 0;
+    padding: 0;
+    font-size: 1rem;
+  }
+
+  nav a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 0.35rem 0.85rem;
+    border-radius: 10px;
+    touch-action: manipulation;
+  }
+
+  .language-switcher nav ul {
+    justify-content: flex-end;
+  }
+
+  .site-footer {
+    margin-top: 2rem;
+  }
+
+  .site-footer > br {
+    display: none;
+  }
+
+  .annotation {
+    display: block;
+    margin: 0.75rem 0 0 !important;
+    color: #51452f !important;
+    font-weight: normal;
+    line-height: 1.7;
+  }
+}
+
+@media (max-width: 700px) {
+  .site-navigation ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .profile-portrait {
+    float: none;
+    width: min(64vw, 16rem);
+    max-width: 100%;
+    margin: 0 auto 1.5rem;
+  }
+
+  .blurb > h1 {
+    text-align: center;
+  }
+
+  .education-logo {
+    float: none;
+    margin: 1rem 0;
+  }
+
+  .education-logo img {
+    width: 100px;
+  }
+
+  center > img {
+    display: block;
+    width: 100%;
+    margin: 1rem auto 0.75rem;
+  }
+
+  center {
+    font-size: 0.95rem;
+    line-height: 1.65;
+  }
+}
+
+@media (hover: none) {
+  a:hover {
+    color: #5e4e2a !important;
+    text-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a {
+    transition: none !important;
+    -webkit-transition: none !important;
+  }
+}

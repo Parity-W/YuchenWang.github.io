@@ -4,12 +4,13 @@
 <script src="../js/IE.js"></script>
 <![endif]-->
 
-<html lang="cn">
+<html lang="zh-CN">
 	<head>
 		<title>王誉晨的个人网站 - 主页</title>
 		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<link rel="stylesheet" type="text/css" href="../css/main.css">
-		<link rel="stylesheet" type="text/css" href="../css/cv-access.css">
+		<link rel="stylesheet" type="text/css" href="../css/cv-access.css?v=20261127">
 		<script src="../js/cv-access.js" defer></script>
 		<!--[if !IE]>--><link rel="stylesheet" type="text/css" href="../css/not_IE.css"><!--<![endif]-->
 		<link rel="shortcut icon" type="image/x-icon" href="../img/wolf.icon" media="screen" />
@@ -21,9 +22,10 @@
     			s.parentNode.insertBefore(bp, s);
 			})();
 		</script>
+		<link rel="stylesheet" href="../css/responsive.css?v=20261127">
 	</head>
 	<body>
-		<div align="right">
+		<div class="language-switcher" align="right">
 			<nav>
    	 		<ul>
 <!--    	     		<li><a href="../en/index.html">English</a></li> -->
@@ -32,14 +34,14 @@
 			</nav>
 		</div>
 		<br>
-		<script src="nav.js"></script>
+		<script src="nav.js?v=20261127"></script>
 		<br>
 		<div class="container">
     		<div class="blurb">
 <!--     			<div style="float:right; width:319px; height:363.5px; box-shadow: 6px 8px 12px #888888;">
 				<img src="../img/卡通照.jpeg" alt="" width="319" />
 			</div> -->
-			<div style="float:right; width:319px; height:363.5px;">
+			<div class="profile-portrait">
 				<img id="cv-access-trigger" src="../img/透明卡通照.png" alt="王誉晨的卡通头像" width="319" role="button" tabindex="0" aria-label="双击或双触打开简历密码框" aria-haspopup="dialog" aria-controls="cv-password-dialog" draggable="false" />
 			</div>
         		<h1>王誉晨</h1>
@@ -70,7 +72,7 @@
 		<h2>履历</h2>
 		<ul>
 			<li>2020 年 9 月至今：<a href="http://www.sysu.edu.cn" target="_blank">中山大学</a>物理学院，物理学专业，理学学士</li>
-    			<div style="float:right;">
+    			<div class="education-logo">
 				<img src="../img/logo_SYSU.jpg" alt="" width="150" />
 			</div>
 			
@@ -85,7 +87,7 @@
 		<br>
 
 		<!--<h2>学术论文 &nbsp;(<a href="https://inspirehep.net/authors/1273414?ui-citation-summary=true" target="_blank">INSPIRE-HEP 链接</a>)</h2>-->
-		<h2>学术论文 <!--&nbsp;(<a href="https://inspirehep.net/literature?sort=mostrecent&size=25&page=1&q=ea%20yu%2C%20zhao-huan&ui-citation-summary=true" target="_blank">INSPIRE-HEP 链接</a>)</h2>-->
+		<h2>学术论文</h2> <!--&nbsp;(<a href="https://inspirehep.net/literature?sort=mostrecent&size=25&page=1&q=ea%20yu%2C%20zhao-huan&ui-citation-summary=true" target="_blank">INSPIRE-HEP 链接</a>)</h2>-->
 		<!-- <ol>
 			<li><b>"Ultraviolet completion of pseudo-Nambu-Goldstone dark matter with a hidden U(1) gauge symmetry,"</b> Dan-Yang Liu, Chengfeng Cai, Xue-Min Jiang, Zhao-Huan Yu, and Hong-Hao Zhang, <a href="https://arXiv.org/abs/2208.06653" target="_blank">arXiv:2208.06653</a> [hep-ph].</li>
 			<li><b>"Constraining the interaction strength between dark matter and visible matter: I. fermionic dark matter,"</b> Jia-Ming Zheng, Zhao-Huan Yu, Jun-Wen Shao, Xiao-Jun Bi, Zhibing Li, and Hong-Hao Zhang, <a href="https://dx.doi.org/10.1016/j.nuclphysb.2011.09.009" target="_blank">Nucl. Phys. B <b>854</b> (2012) 350–374</a> [<a href="https://arXiv.org/abs/1012.2022" target="_blank">arXiv:1012.2022</a> [hep-ph]].</li>
@@ -123,7 +125,7 @@
 		<dialog id="cv-password-dialog" aria-labelledby="cv-password-title">
 			<form id="cv-password-form">
 				<h2 id="cv-password-title">Password:</h2>
-				<input id="cv-password-input" name="password" type="password" autocomplete="current-password" aria-labelledby="cv-password-title" aria-describedby="cv-password-error" required autofocus />
+				<input id="cv-password-input" name="password" type="password" autocomplete="current-password" aria-labelledby="cv-password-title" aria-describedby="cv-password-error" inputmode="numeric" enterkeyhint="go" required autofocus />
 				<p id="cv-password-error" role="alert" aria-live="polite"></p>
 				<div class="cv-password-actions">
 					<button id="cv-password-cancel" type="button">取消</button>
@@ -131,8 +133,7 @@
 				</div>
 			</form>
 		</dialog>
-	</body>
-	<footer>
+	<footer class="site-footer">
 		<br><br><br><br>
 		<table class="bc" align="center";>
 			<tr>
@@ -147,5 +148,6 @@
 			</tr>
 		</table>
 	</footer>
+	</body>
 </html>
 
