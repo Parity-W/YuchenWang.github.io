@@ -123,7 +123,7 @@
     const key = await crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['decrypt']);
     const template = pageName === 'planner' ? './templates/planner.html.txt' : './templates/report.html.txt';
     const [html, manifest] = await Promise.all([
-      fetchPublic(template).then(response => response.text()),
+      fetchPublic(template + '?v=' + encodeURIComponent(gate.dataset.templateVersion)).then(response => response.text()),
       fetchPublic('./media-sources.json').then(response => response.json())
     ]);
     window.walkAsset = createMediaReader(manifest.assets, key);
