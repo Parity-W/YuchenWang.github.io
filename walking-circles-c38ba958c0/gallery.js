@@ -28,9 +28,10 @@
     if (!mount || !Array.isArray(source) || !source.length || mount.dataset.galleryMounted) return;
     mount.dataset.galleryMounted = "true";
     mount.classList.add("walk-gallery");
-    const lead = opening.map(id => source.find(item => item.id === id)).filter(Boolean);
-    const all = [...lead, ...source.filter(item => !lead.includes(item))];
-    const categories = [...new Set(source.map(item => item.category))];
+    const photos = source.filter(item => !item.video);
+    const lead = opening.map(id => photos.find(item => item.id === id)).filter(Boolean);
+    const all = [...lead, ...photos.filter(item => !lead.includes(item))];
+    const categories = [...new Set(all.map(item => item.category))];
     const figureNumbers = new Map(all.map((item, i) => [item.id, i + 1]));
     const assets = new Map();
     function asset(path) {
@@ -45,13 +46,95 @@
       return assets.get(path);
     }
 
+    const videoMount = document.getElementById("field-videos");
+    if (videoMount) {
+      const players = [];
+      const prepareVideo = new Map();
+      const nearby = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            prepareVideo.get(entry.target)?.();
+            nearby.unobserve(entry.target);
+          }
+        }
+      }, { rootMargin: "320px 0px" }) : null;
+      for (const [index, item] of source.filter(item => item.video).entries()) {
+        const card = el("figure", "wg-video");
+        const frame = el("div", "wg-video-frame");
+        const player = el("video", "wg-video-player");
+        player.controls = true;
+        player.playsInline = true;
+        player.preload = "none";
+        const start = el("button", "wg-video-start", "Play video");
+        start.type = "button";
+        start.setAttribute("aria-label", "Play " + item.title);
+        frame.append(player, start);
+
+        const caption = el("figcaption", "wg-video-caption");
+        const title = el("h3", "wg-video-title", item.title);
+        title.id = "video-title-" + item.id;
+        player.setAttribute("aria-labelledby", title.id);
+        const description = el("p", "wg-video-description", item.alt);
+        description.id = "video-description-" + item.id;
+        player.setAttribute("aria-describedby", description.id);
+        const meta = el("div", "wg-card-meta");
+        const seconds = Math.round(item.duration || 0);
+        const duration = Math.floor(seconds / 60) + ":" + number(seconds % 60);
+        meta.append(el("span", "wg-figure-number", "Video " + number(index + 1)), el("span", "", duration));
+        caption.append(meta, title, description);
+
+        const status = el("p", "wg-video-status");
+        status.setAttribute("role", "status");
+        const retry = el("button", "wg-video-retry", "Reload video");
+        retry.type = "button";
+        retry.hidden = true;
+        card.append(frame, caption, status, retry);
+        videoMount.append(card);
+        players.push(player);
+        let pending;
+        function failed() {
+          pending = null;
+          start.hidden = true;
+          status.textContent = "This video could not load.";
+          retry.hidden = false;
+        }
+        function load() {
+          if (pending) return pending;
+          retry.hidden = true;
+          status.textContent = "";
+          asset(item.src).then(url => { player.poster = url; }).catch(() => {});
+          pending = asset(item.video).then(url => {
+            player.src = url;
+            if (document.activeElement === start) player.focus({ preventScroll: true });
+            start.hidden = true;
+            status.textContent = "";
+            return true;
+          }).catch(() => { failed(); return false; });
+          return pending;
+        }
+        start.addEventListener("click", async () => {
+          status.textContent = "Loading video…";
+          if (await load()) player.play().catch(() => { player.focus({ preventScroll: true }); });
+        });
+        retry.addEventListener("click", () => { load(); player.focus({ preventScroll: true }); });
+        player.addEventListener("error", failed);
+        player.addEventListener("play", () => {
+          for (const other of players) if (other !== player) other.pause();
+        });
+        card.addEventListener("focusin", load, { once: true });
+        card.addEventListener("pointerenter", load, { once: true });
+        prepareVideo.set(card, load);
+        if (nearby) nearby.observe(card);
+        else load();
+      }
+    }
+
     const tools = el("div", "wg-tools");
     const filterLabel = el("label", "wg-filter");
-    filterLabel.append(el("span", "wg-sr", "Filter gallery by subject"));
+    filterLabel.append(el("span", "wg-sr", "Filter photos by subject"));
     const filter = el("select", "wg-select");
     const options = [
-      { value: "", name: "All figures", count: all.length },
-      { value: "films", name: "Films", count: all.filter(item => item.video).length },
+      { value: "", name: "All photos", count: all.length },
       ...categories.map(name => ({ value: name, name, count: all.filter(item => item.category === name).length }))
     ];
     for (const item of options) {
@@ -62,37 +145,37 @@
     filterLabel.append(filter);
     const navigation = el("div", "wg-navigation");
     const range = el("span", "wg-range");
-    const previous = arrow("previous", "Scroll to previous figure");
-    const next = arrow("next", "Scroll to next figure");
+    const previous = arrow("previous", "Scroll to previous photo");
+    const next = arrow("next", "Scroll to next photo");
     navigation.append(range, previous, next);
     tools.append(filterLabel, navigation);
 
     const strip = el("div", "wg-strip");
     strip.tabIndex = 0;
     strip.setAttribute("role", "region");
-    strip.setAttribute("aria-label", "Scrollable field gallery");
-    const instructions = el("p", "wg-sr", "Use the left and right arrow keys to browse. Open a figure for the full image or video.");
+    strip.setAttribute("aria-label", "Scrollable photos");
+    const instructions = el("p", "wg-sr", "Use the left and right arrow keys to browse. Open a photo to enlarge it.");
     instructions.id = "walk-gallery-help";
     strip.setAttribute("aria-describedby", instructions.id);
     const announcement = el("span", "wg-sr");
     announcement.setAttribute("role", "status");
 
     const dialog = el("dialog", "wg-dialog");
-    dialog.setAttribute("aria-label", "Full-size field gallery");
+    dialog.setAttribute("aria-label", "Full-size photos");
     const top = el("div", "wg-dialog-top");
     const viewerCount = el("span", "wg-dialog-count");
     const close = el("button", "wg-close", "Close");
     close.type = "button";
     close.autofocus = true;
-    close.setAttribute("aria-label", "Close full-size gallery");
+    close.setAttribute("aria-label", "Close full-size photo");
     const cross = el("span", "wg-cross", "×");
     cross.setAttribute("aria-hidden", "true");
     close.append(cross);
     top.append(viewerCount, close);
     const stage = el("div", "wg-stage");
     const slide = el("div", "wg-slide");
-    const back = arrow("previous", "Previous full-size figure");
-    const forward = arrow("next", "Next full-size figure");
+    const back = arrow("previous", "Previous full-size photo");
+    const forward = arrow("next", "Next full-size photo");
     const bottom = el("div", "wg-dialog-bottom");
     const caption = el("div", "wg-caption");
     const modalTitle = el("h3", "wg-modal-title");
@@ -133,7 +216,7 @@
       const first = visible[0] || 1;
       const last = visible.at(-1) || first;
       range.textContent = (first === last ? number(first) : number(first) + "–" + number(last)) + " / " + number(selection.length);
-      range.setAttribute("aria-label", "Showing " + first + (first === last ? "" : " to " + last) + " of " + selection.length + " figures");
+      range.setAttribute("aria-label", "Showing " + first + (first === last ? "" : " to " + last) + " of " + selection.length + " photos");
       previous.disabled = strip.scrollLeft <= 2;
       next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2;
     }
@@ -172,25 +255,18 @@
         const card = el("button", "wg-card");
         card.type = "button";
         card.setAttribute("aria-haspopup", "dialog");
-        card.setAttribute("aria-label", (item.video ? "Watch " : "Enlarge ") + item.title);
+        card.setAttribute("aria-label", "Enlarge " + item.title);
         const photo = el("span", "wg-photo");
         const img = el("img", "wg-thumb");
         img.alt = item.alt;
         img.dataset.thumb = item.thumb || item.src;
         img.decoding = "async";
         photo.append(img);
-        if (item.video) {
-          const seconds = Math.round(item.duration || 0);
-          const length = Math.floor(seconds / 60) + ":" + number(seconds % 60);
-          const play = el("span", "wg-clip", "▶  " + length);
-          play.setAttribute("aria-hidden", "true");
-          photo.append(play);
-        }
         const expand = el("span", "wg-enlarge", "↗");
         expand.setAttribute("aria-hidden", "true");
         photo.append(expand);
         const meta = el("span", "wg-card-meta");
-        meta.append(el("span", "wg-figure-number", "Fig. " + number(figureNumbers.get(item.id))), el("span", "", item.category));
+        meta.append(el("span", "wg-figure-number", "Photo " + number(figureNumbers.get(item.id))), el("span", "", item.category));
         card.append(photo, meta, el("span", "wg-card-title", item.title));
         card.addEventListener("click", () => openViewer(index, card));
         strip.append(card);
@@ -203,44 +279,27 @@
       scheduleRange();
     }
 
-    function stopViewerMedia() {
-      const player = slide.querySelector("video");
-      if (player) {
-        player.pause();
-        player.removeAttribute("src");
-        player.load();
-      }
-      slide.replaceChildren();
-    }
     function viewerError(token) {
       if (token !== turn || !dialog.open) return;
-      slide.replaceChildren(el("p", "wg-error", "This figure could not load. Close it and try again."));
+      slide.replaceChildren(el("p", "wg-error", "This photo could not load. Close it and try again."));
     }
     function showViewer(index) {
       if (index < 0 || index >= selection.length) return;
       viewerIndex = index;
       const token = ++turn;
-      stopViewerMedia();
+      slide.replaceChildren();
       const item = selection[index];
-      viewerCount.textContent = "Field gallery  /  " + number(index + 1) + " of " + number(selection.length);
+      viewerCount.textContent = "Photos  /  " + number(index + 1) + " of " + number(selection.length);
       back.disabled = index === 0;
       forward.disabled = index === selection.length - 1;
-      modalMeta.textContent = "Fig. " + number(figureNumbers.get(item.id)) + "  ·  " + item.category + "  ·  Slide " + item.slide;
+      modalMeta.textContent = "Photo " + number(figureNumbers.get(item.id)) + "  ·  " + item.category + "  ·  Slide " + item.slide;
       modalTitle.textContent = item.title;
       modalAlt.textContent = item.alt;
-      const media = el(item.video ? "video" : "img", "wg-full");
-      if (item.video) {
-        media.controls = true;
-        media.playsInline = true;
-        media.preload = "metadata";
-        media.setAttribute("aria-label", item.title + ". " + item.alt);
-        asset(item.src).then(url => { if (turn === token) media.poster = url; }).catch(() => {});
-      } else {
-        media.alt = item.alt;
-      }
+      const media = el("img", "wg-full");
+      media.alt = item.alt;
       slide.append(media);
       media.addEventListener("error", () => viewerError(token), { once: true });
-      asset(item.video || item.src).then(url => {
+      asset(item.src).then(url => {
         if (token === turn) media.src = url;
       }).catch(() => viewerError(token));
     }
@@ -257,14 +316,13 @@
     close.addEventListener("click", closeViewer);
     dialog.addEventListener("close", () => {
       turn++;
-      stopViewerMedia();
+      slide.replaceChildren();
       document.documentElement.style.overflow = rememberedOverflow;
       focusReturn?.focus({ preventScroll: true });
     });
     back.addEventListener("click", () => showViewer(viewerIndex - 1));
     forward.addEventListener("click", () => showViewer(viewerIndex + 1));
     dialog.addEventListener("keydown", event => {
-      if (event.target.tagName === "VIDEO") return;
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
       showViewer(viewerIndex + (event.key === "ArrowRight" ? 1 : -1));
@@ -300,10 +358,9 @@
       }
     });
     filter.addEventListener("change", () => {
-      selection = filter.value === "films" ? all.filter(item => item.video)
-        : filter.value ? all.filter(item => item.category === filter.value) : all;
+      selection = filter.value ? all.filter(item => item.category === filter.value) : all;
       renderStrip();
-      announcement.textContent = selection.length + " figures. " + (filter.value || "All subjects") + ".";
+      announcement.textContent = selection.length + " photos. " + (filter.value || "All subjects") + ".";
     });
     if ("ResizeObserver" in window) new ResizeObserver(scheduleRange).observe(strip);
     else window.addEventListener("resize", scheduleRange);

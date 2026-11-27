@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#123e32">
   <title>Walking Circles · Village CARE activity report</title>
   <link rel="stylesheet" href="report.css">
-  <link rel="stylesheet" href="gallery.css">
+  <link rel="stylesheet" href="gallery.css?v=d6c3c4d2bba2">
 </head>
 <body>
   <a class="skip" href="#main">Skip to report</a>
@@ -20,7 +20,8 @@
       </a>
       <nav aria-label="Main navigation">
         <a class="nav-text active" href="#main">Report</a>
-        <a class="nav-text" href="#gallery">Gallery</a>
+        <a class="nav-text" href="#gallery">Photos</a>
+        <a class="nav-text" href="#videos">Videos</a>
         <a class="organizer-link" href="./organise.html"><span class="icon" data-icon="calendar" aria-hidden="true"></span>Walk organizer</a>
       </nav>
     </div>
@@ -33,7 +34,7 @@
         <h1 id="cover-title">Walking<br><em>Circles</em></h1>
         <p class="cover-intro">Two evening walks, four groups, and a chance to meet someone from another floor.</p>
         <div class="cover-actions">
-          <a class="gallery-link" href="#gallery"><span class="icon" data-icon="gallery" aria-hidden="true"></span>Explore the gallery</a>
+          <a class="gallery-link" href="#gallery"><span class="icon" data-icon="gallery" aria-hidden="true"></span>Browse photos</a>
           <a class="findings-link" href="#findings">Read the report</a>
         </div>
         <p class="cover-date"><span class="icon" data-icon="calendar" aria-hidden="true"></span><time datetime="2026-10-21">21 October 2026</time></p>
@@ -62,12 +63,21 @@
 
     <section class="gallery-section wrap" id="gallery" aria-labelledby="gallery-title">
       <div class="section-head">
-        <p class="eyebrow"><span class="small-line"></span>Photographs &amp; film</p>
-        <h2 id="gallery-title">The field gallery</h2>
-        <p>34 photographs and three short films from the podium, the walks, and the rooms where facilitators trained.</p>
+        <p class="eyebrow"><span class="small-line"></span>Field gallery</p>
+        <h2 id="gallery-title">Photos</h2>
+        <p>34 photographs from the podium, the walks, and the rooms where facilitators trained. <a href="#videos">Watch the videos</a></p>
       </div>
       <div id="field-gallery"></div>
       <p class="gallery-source-note">The original presentation also shows the group passing under a yellow canopy.</p>
+    </section>
+
+    <section class="gallery-section wrap wg-videos-section" id="videos" aria-labelledby="videos-title">
+      <div class="section-head">
+        <p class="eyebrow"><span class="small-line"></span>Field gallery</p>
+        <h2 id="videos-title">Videos</h2>
+        <p>Three short clips from the podium, the tiered seats, and the lecture room.</p>
+      </div>
+      <div id="field-videos" class="walk-gallery wg-videos"></div>
     </section>
 
     <section id="findings" class="report-section" aria-labelledby="report-title"><div class="wrap">
@@ -101,7 +111,7 @@
   <script src="report-data.js"></script>
   <script src="gallery-data.js"></script>
   <script src="report.js"></script>
-  <script src="gallery.js"></script>
+  <script src="gallery.js?v=a4a021f4afb1"></script>
   <script>window.walkInstallLinks();</script>
 </body>
 </html>
