@@ -100,7 +100,7 @@
     // This is a convenience gate only; GitHub Pages files remain public.
     if (input.value === '0713') {
       dialog.close();
-      window.location.assign('../doc/CV_template.pdf');
+      window.location.assign(form.dataset.cvUrl || '../doc/CV_template.pdf');
       return;
     }
     error.textContent = document.documentElement.lang === 'en' ? 'Incorrect password. Please try again.' : '密码错误，请重试。';
