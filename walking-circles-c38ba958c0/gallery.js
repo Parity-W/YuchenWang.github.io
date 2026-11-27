@@ -49,11 +49,11 @@
     const videoMount = document.getElementById("field-videos");
     if (videoMount) {
       const players = [];
-      const prepareVideo = new Map();
+      const preparePoster = new Map();
       const nearby = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            prepareVideo.get(entry.target)?.();
+            preparePoster.get(entry.target)?.();
             nearby.unobserve(entry.target);
           }
         }
@@ -62,7 +62,7 @@
         const card = el("figure", "wg-video");
         const frame = el("div", "wg-video-frame");
         const player = el("video", "wg-video-player");
-        player.controls = true;
+        player.tabIndex = -1;
         player.playsInline = true;
         player.preload = "none";
         const start = el("button", "wg-video-start", "Play video");
@@ -91,41 +91,51 @@
         card.append(frame, caption, status, retry);
         videoMount.append(card);
         players.push(player);
-        let pending;
+        function loadPoster() {
+          asset(item.thumb || item.src).then(url => { player.poster = url; }).catch(() => {});
+        }
+        let loading = false;
         function failed() {
-          pending = null;
+          loading = false;
+          assets.delete(item.video);
           start.hidden = true;
           status.textContent = "This video could not load.";
           retry.hidden = false;
         }
-        function load() {
-          if (pending) return pending;
+        async function playVideo() {
+          if (loading) return;
+          loading = true;
           retry.hidden = true;
-          status.textContent = "";
-          asset(item.src).then(url => { player.poster = url; }).catch(() => {});
-          pending = asset(item.video).then(url => {
-            player.src = url;
-            if (document.activeElement === start) player.focus({ preventScroll: true });
-            start.hidden = true;
-            status.textContent = "";
-            return true;
-          }).catch(() => { failed(); return false; });
-          return pending;
-        }
-        start.addEventListener("click", async () => {
           status.textContent = "Loading video…";
-          if (await load()) player.play().catch(() => { player.focus({ preventScroll: true }); });
-        });
-        retry.addEventListener("click", () => { load(); player.focus({ preventScroll: true }); });
+          try {
+            // Assign ordinary files during the tap. Protected files are resolved on demand.
+            player.src = typeof window.walkAsset === "function" ? await asset(item.video) : item.video;
+            start.hidden = true;
+            player.controls = true;
+            player.tabIndex = 0;
+            player.focus({ preventScroll: true });
+            status.textContent = "";
+            await player.play();
+          } catch (error) {
+            if (error?.name === "NotAllowedError") {
+              status.textContent = "Press play in the video controls.";
+            } else if (error?.name !== "AbortError") {
+              failed();
+            }
+          } finally {
+            loading = false;
+          }
+        }
+        start.addEventListener("click", playVideo);
+        retry.addEventListener("click", playVideo);
         player.addEventListener("error", failed);
         player.addEventListener("play", () => {
+          status.textContent = "";
           for (const other of players) if (other !== player) other.pause();
         });
-        card.addEventListener("focusin", load, { once: true });
-        card.addEventListener("pointerenter", load, { once: true });
-        prepareVideo.set(card, load);
+        preparePoster.set(card, loadPoster);
         if (nearby) nearby.observe(card);
-        else load();
+        else loadPoster();
       }
     }
 
@@ -164,6 +174,8 @@
     dialog.setAttribute("aria-label", "Full-size photos");
     const top = el("div", "wg-dialog-top");
     const viewerCount = el("span", "wg-dialog-count");
+    viewerCount.setAttribute("aria-live", "polite");
+    viewerCount.setAttribute("aria-atomic", "true");
     const close = el("button", "wg-close", "Close");
     close.type = "button";
     close.autofocus = true;
@@ -197,6 +209,7 @@
     let turn = 0;
     let focusReturn;
     let rememberedOverflow = "";
+    let scrollTarget = null;
     function smooth() {
       return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
     }
@@ -211,28 +224,38 @@
       const visible = [];
       for (const [i, card] of cards.entries()) {
         const box = card.getBoundingClientRect();
-        if (box.right > stripBox.left + 4 && box.left < stripBox.right - 4) visible.push(i + 1);
+        const shown = Math.min(box.right, stripBox.right) - Math.max(box.left, stripBox.left);
+        if (shown >= Math.min(box.right - box.left, strip.clientWidth) / 2) visible.push(i + 1);
       }
       const first = visible[0] || 1;
       const last = visible.at(-1) || first;
       range.textContent = (first === last ? number(first) : number(first) + "–" + number(last)) + " / " + number(selection.length);
       range.setAttribute("aria-label", "Showing " + first + (first === last ? "" : " to " + last) + " of " + selection.length + " photos");
-      previous.disabled = strip.scrollLeft <= 2;
-      next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2;
+      if (scrollTarget !== null && Math.abs(strip.scrollLeft - scrollTarget) <= 1) scrollTarget = null;
+      const destination = scrollTarget ?? strip.scrollLeft;
+      previous.disabled = destination <= 1;
+      next.disabled = destination + strip.clientWidth >= strip.scrollWidth - 1;
     }
     function scheduleRange() {
       if (!frame) frame = requestAnimationFrame(updateRange);
     }
     function step(direction) {
-      const offsets = positions();
+      const limit = Math.max(0, strip.scrollWidth - strip.clientWidth);
+      const offsets = positions().map(left => Math.max(0, Math.min(left, limit)));
       if (!offsets.length) return;
+      // A partly visible preview is not a separate step. Rapid taps continue from the
+      // pending snap point, and a manual swipe hands navigation back to the reader.
+      const current = scrollTarget ?? strip.scrollLeft;
       const offset = direction > 0
-        ? offsets.find(value => value > strip.scrollLeft + 2) ?? strip.scrollWidth
-        : offsets.reverse().find(value => value < strip.scrollLeft - 2) ?? 0;
+        ? offsets.find(left => left > current + 2) ?? limit
+        : offsets.reverse().find(left => left < current - 2) ?? 0;
+      scrollTarget = offset;
       strip.scrollTo({ left: offset, behavior: smooth() });
+      scheduleRange();
     }
     function renderStrip() {
       observer?.disconnect();
+      scrollTarget = null;
       strip.scrollLeft = 0;
       strip.replaceChildren();
       const loadThumb = img => {
@@ -292,6 +315,8 @@
       viewerCount.textContent = "Photos  /  " + number(index + 1) + " of " + number(selection.length);
       back.disabled = index === 0;
       forward.disabled = index === selection.length - 1;
+      if (document.activeElement === forward && forward.disabled && !back.disabled) back.focus({ preventScroll: true });
+      if (document.activeElement === back && back.disabled && !forward.disabled) forward.focus({ preventScroll: true });
       modalMeta.textContent = "Photo " + number(figureNumbers.get(item.id)) + "  ·  " + item.category + "  ·  Slide " + item.slide;
       modalTitle.textContent = item.title;
       modalAlt.textContent = item.alt;
@@ -323,28 +348,43 @@
     back.addEventListener("click", () => showViewer(viewerIndex - 1));
     forward.addEventListener("click", () => showViewer(viewerIndex + 1));
     dialog.addEventListener("keydown", event => {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (event.altKey || event.ctrlKey || event.metaKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
       event.preventDefault();
       showViewer(viewerIndex + (event.key === "ArrowRight" ? 1 : -1));
     });
     let touch;
+    const resetTouch = () => { touch = null; };
     slide.addEventListener("touchstart", event => {
-      touch = event.target.tagName === "IMG" && event.touches.length === 1 ? event.touches[0] : null;
+      const contact = event.touches[0];
+      touch = event.touches.length === 1 && (window.visualViewport?.scale ?? 1) <= 1.01
+        ? { id: contact.identifier, x: contact.clientX, y: contact.clientY } : null;
     }, { passive: true });
+    slide.addEventListener("touchmove", event => {
+      if (event.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1.01) resetTouch();
+    }, { passive: true });
+    slide.addEventListener("touchcancel", resetTouch, { passive: true });
     slide.addEventListener("touchend", event => {
-      if (!touch || !event.changedTouches.length) return;
-      const dx = event.changedTouches[0].clientX - touch.clientX;
-      const dy = event.changedTouches[0].clientY - touch.clientY;
-      touch = null;
-      if (Math.abs(dx) > 65 && Math.abs(dx) > 1.5 * Math.abs(dy)) showViewer(viewerIndex + (dx < 0 ? 1 : -1));
+      const origin = touch;
+      resetTouch();
+      if (!origin || event.touches.length || (window.visualViewport?.scale ?? 1) > 1.01) return;
+      const contact = Array.from(event.changedTouches).find(point => point.identifier === origin.id);
+      if (!contact) return;
+      const dx = contact.clientX - origin.x;
+      const dy = contact.clientY - origin.y;
+      if (Math.abs(dx) >= 48 && Math.abs(dx) > 1.5 * Math.abs(dy)) showViewer(viewerIndex + (dx < 0 ? 1 : -1));
     }, { passive: true });
 
     previous.addEventListener("click", () => step(-1));
     next.addEventListener("click", () => step(1));
     strip.addEventListener("scroll", scheduleRange, { passive: true });
+    const releaseScrollTarget = () => { scrollTarget = null; };
+    for (const event of ["pointerdown", "touchstart", "wheel"]) {
+      strip.addEventListener(event, releaseScrollTarget, { passive: true });
+    }
     strip.addEventListener("keydown", event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
+      if (event.key === "Home" || event.key === "End" || cards.includes(document.activeElement)) releaseScrollTarget();
       const index = cards.indexOf(document.activeElement);
       if (index >= 0) {
         const target = event.key === "Home" ? 0 : event.key === "End" ? cards.length - 1
@@ -362,8 +402,12 @@
       renderStrip();
       announcement.textContent = selection.length + " photos. " + (filter.value || "All subjects") + ".";
     });
-    if ("ResizeObserver" in window) new ResizeObserver(scheduleRange).observe(strip);
-    else window.addEventListener("resize", scheduleRange);
+    function resized() {
+      releaseScrollTarget();
+      scheduleRange();
+    }
+    if ("ResizeObserver" in window) new ResizeObserver(resized).observe(strip);
+    else window.addEventListener("resize", resized);
     renderStrip();
   }
 

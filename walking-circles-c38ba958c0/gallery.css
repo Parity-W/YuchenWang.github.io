@@ -1,4 +1,4 @@
-.walk-gallery {
+.walk-gallery, .wg-videos {
   --wg-ink: var(--burgundy, #681b36);
   --wg-muted: var(--muted, #66545a);
   --wg-rule: #95767d;
@@ -96,7 +96,7 @@
 .wg-dialog {
   position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh;
   min-width: 0; max-width: none; max-height: none; box-sizing: border-box; margin: 0;
-  padding: max(16px, env(safe-area-inset-top)) clamp(16px, 4vw, 68px) max(19px, env(safe-area-inset-bottom));
+  padding: max(16px, env(safe-area-inset-top, 0px)) clamp(16px, 4vw, 68px) max(19px, env(safe-area-inset-bottom, 0px));
   background: #311722; color: var(--wg-paper); border: 0;
 }
 .wg-dialog:not([open]) { display: none; }
@@ -133,7 +133,7 @@
   .wg-range { font-size: 10px; margin-right: 1px; }
   .wg-navigation { gap: 4px; }
   .wg-arrow { width: 40px; height: 40px; }
-  .wg-select { font-size: 12px; min-height: 36px; padding-left: 9px; }
+  .wg-select { padding-left: 9px; }
   .wg-dialog { padding-inline: 12px; }
   .wg-dialog[open] { gap: 12px; }
   .wg-dialog-bottom { flex-wrap: wrap; }
@@ -152,6 +152,43 @@
 
 .gallery-source-note { margin: .75rem 0 0; color: #66545a; font-size: .85rem; }
 
+
+/* Keep the counters, controls and sheet reachable at phone widths and large text sizes. */
+.wg-tools { flex-wrap: wrap; }
+.wg-filter { min-width: 0; max-width: 100%; }
+.wg-select { max-width: 100%; }
+.wg-navigation { margin-left: auto; }
+.wg-dialog {
+  overflow: auto; overscroll-behavior-x: contain;
+  padding-left: max(clamp(12px, 4vw, 68px), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(12px, 4vw, 68px), env(safe-area-inset-right, 0px));
+}
+.wg-stage, .wg-slide { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.wg-caption { min-width: 0; overflow-wrap: anywhere; }
+@media (pointer: coarse), (max-width: 700px) {
+  .wg-arrow, .wg-dialog .wg-arrow { width: 44px; height: 44px; }
+  .wg-close, .wg-select { min-height: 44px; }
+  .wg-select { font-size: 16px; }
+  .wg-enlarge { opacity: 1; }
+  .wg-card:hover .wg-thumb { transform: none; }
+}
+@media (max-width: 480px) {
+  .wg-dialog[open] { grid-template-rows: auto minmax(7rem, 1fr) auto; }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1.4/1) {
+  .wg-dialog[open] {
+    grid-template: auto minmax(8rem, 1fr) / minmax(0, 1fr) minmax(11rem, 30%);
+    column-gap: 16px;
+    padding-block: max(6px, env(safe-area-inset-top, 0px)) max(6px, env(safe-area-inset-bottom, 0px));
+  }
+  .wg-dialog-top { grid-column: 1 / -1; }
+  .wg-dialog-bottom {
+    flex-direction: column; align-items: flex-start; justify-content: flex-start; justify-content: safe center; gap: 12px;
+    border-top: 0; border-left: 1px solid #8e6974; padding: 0 0 0 14px;
+  }
+  .wg-dialog-nav { margin-left: 0; }
+}
+
 .wg-videos-section { padding-top: 0; }
 .wg-videos-section .section-head { border-top: 1px solid var(--rule); padding-top: clamp(2rem, 4vw, 4rem); }
 .wg-videos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2vw, 30px); }
@@ -164,6 +201,9 @@
 .wg-video-retry { color: var(--wg-ink); background: transparent; padding: 0; border: 0; text-decoration: underline; }
 .wg-video-frame { position: relative; background: #271b20; }
 .wg-video-start { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); padding: .55rem 1rem; background: var(--wg-accent); color: var(--wg-ink); border: 0; border-radius: 3px; white-space: nowrap; }
+.wg-video-start, .wg-video-retry { min-height: 44px; cursor: pointer; }
+.wg-video-frame:has(.wg-video-start:not([hidden])) .wg-video-player { pointer-events: none; }
+.wg-videos button:focus-visible { outline: 3px solid var(--wg-accent); outline-offset: 3px; }
 .wg-video-status:empty { display: none; }
 @media (max-width: 700px) {
   .wg-videos { grid-template-columns: 1fr; gap: 1.8rem; }

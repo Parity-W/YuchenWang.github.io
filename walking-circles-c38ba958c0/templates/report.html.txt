@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#681b36">
   <title>Walking Circles · Village CARE activity report</title>
-  <link rel="stylesheet" href="report.css?v=5d384059b5db">
-  <link rel="stylesheet" href="gallery.css?v=0f05679651ef">
+  <link rel="stylesheet" href="report.css?v=47d2a7167f40">
+  <link rel="stylesheet" href="gallery.css?v=62605600dce6">
 </head>
 <body>
   <a class="skip" href="#main">Skip to report</a>
@@ -19,9 +19,10 @@
         <span>Walking Circles</span>
       </a>
       <nav aria-label="Main navigation">
-        <a class="nav-text active" href="#main">Report</a>
+        <a class="nav-text active" href="#findings">Report</a>
         <a class="nav-text" href="#gallery">Photos</a>
         <a class="nav-text" href="#videos">Videos</a>
+        <a class="nav-text join-nav" href="./organise.html?view=join">Join a walk</a>
         <a class="organizer-link" href="./organise.html"><span class="icon" data-icon="calendar" aria-hidden="true"></span>Walk organizer</a>
       </nav>
     </div>
@@ -31,7 +32,7 @@
     <section class="cover" aria-labelledby="cover-title">
       <div class="cover-copy">
         <p class="eyebrow cover-kicker"><span class="small-line"></span>Village CARE <span class="slash">/</span> Activity report</p>
-        <h1 id="cover-title">Walking<br><em>Circles</em></h1>
+        <h1 id="cover-title">Walking<br> <em>Circles</em></h1>
         <p class="cover-intro">On two evening walks, residents from different floors and cultural backgrounds met and talked as they walked.</p>
         <div class="cover-actions">
           <a class="gallery-link" href="#gallery"><span class="icon" data-icon="gallery" aria-hidden="true"></span>Browse photos</a>
@@ -41,7 +42,7 @@
         <span class="contours" aria-hidden="true"></span>
       </div>
       <figure class="cover-figure">
-        <img id="cover-photo" alt="Group A at the Village CARE podium">
+        <img id="cover-photo" width="1600" height="1200" alt="Group A at the Village CARE podium">
         <div class="cover-photo-shade"></div>
         <figcaption>
           <div class="photo-caption" aria-live="polite">
@@ -124,7 +125,11 @@
         <h2 id="report-title">Inside the report</h2>
       </div>
       <div class="report-layout">
-        <div id="report-tabs" role="tablist" aria-label="Report sections"></div>
+        <div class="mobile-report-section">
+          <label for="report-section-choice">Report section</label>
+          <select id="report-section-choice" aria-controls="report-panel"></select>
+        </div>
+        <div id="report-tabs" role="tablist" aria-label="Report sections" aria-orientation="vertical"></div>
         <article id="report-panel" role="tabpanel" tabindex="0" class="report-panel"></article>
       </div>
     </div></section>
@@ -148,8 +153,8 @@
   </div></footer>
   <script src="report-data.js?v=3d398673fed4"></script>
   <script src="gallery-data.js?v=cbeacac13c24"></script>
-  <script src="report.js?v=ae7b4c93ec87"></script>
-  <script src="gallery.js?v=a4a021f4afb1"></script>
+  <script src="report.js?v=13d431f4c664"></script>
+  <script src="gallery.js?v=9dabf6c65104"></script>
   <script>window.walkInstallLinks();</script>
 </body>
 </html>

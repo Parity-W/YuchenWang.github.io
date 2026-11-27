@@ -36,6 +36,24 @@
   }
   document.getElementById("cover-prev").addEventListener("click", () => showCover(coverIndex - 1));
   document.getElementById("cover-next").addEventListener("click", () => showCover(coverIndex + 1));
+  // Keep vertical scrolling and pinch zoom native while allowing a horizontal photo swipe.
+  const coverPhoto = document.getElementById("cover-photo");
+  let swipeOrigin;
+  coverPhoto.addEventListener("touchstart", event => {
+    const point = event.touches.length === 1 ? event.touches[0] : null;
+    swipeOrigin = point ? { x: point.clientX, y: point.clientY } : null;
+  }, { passive: true });
+  coverPhoto.addEventListener("touchcancel", () => { swipeOrigin = null; }, { passive: true });
+  coverPhoto.addEventListener("touchend", event => {
+    const point = event.changedTouches[0];
+    if (!point || !swipeOrigin) return;
+    const dx = point.clientX - swipeOrigin.x;
+    const dy = point.clientY - swipeOrigin.y;
+    swipeOrigin = null;
+    if (Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      showCover(coverIndex + (dx < 0 ? 1 : -1));
+    }
+  }, { passive: true });
   showCover(0);
 
   for (const a of document.querySelectorAll('a[href^="#"]')) {
@@ -132,6 +150,17 @@
     ["format","The walks",walkFormat],["registration","Registration",registration],["attendance","Attendance",attendance],
     ["residents","Resident feedback",feedback],["facilitators","Facilitators",facilitators],["future","The next round",nextSeason]
   ];
+  const sectionChoice = document.getElementById("report-section-choice");
+  const phoneLayout = window.matchMedia?.("(max-width: 700px)");
+  let currentSection = 0;
+
+  function labelPanel() {
+    const usesSelect = Boolean(sectionChoice && phoneLayout?.matches);
+    panel.setAttribute("role", usesSelect ? "region" : "tabpanel");
+    const heading = panel.firstElementChild;
+    if (heading) heading.id = "current-report-heading";
+    panel.setAttribute("aria-labelledby", usesSelect ? "current-report-heading" : "tab-" + sections[currentSection][0]);
+  }
   function selectTab(index, focus) {
     Array.from(tabList.children).forEach((el,j) => {
       el.setAttribute("aria-selected",String(j === index));
@@ -139,8 +168,10 @@
       if (j === index && focus) el.focus();
     });
     const [id,,render] = sections[index];
-    panel.setAttribute("aria-labelledby","tab-" + id);
+    currentSection = index;
+    if (sectionChoice) sectionChoice.value = id;
     panel.innerHTML = render();
+    labelPanel();
     if (id === "registration") {
       const select = document.getElementById("breakdown");
       if (select) {
@@ -150,6 +181,12 @@
     }
   }
   sections.forEach(([id,label],index) => {
+    if (sectionChoice) {
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = label;
+      sectionChoice.append(option);
+    }
     const tab = document.createElement("button");
     tab.type = "button";
     tab.id = "tab-" + id;
@@ -167,5 +204,10 @@
     });
     tabList.append(tab);
   });
+  sectionChoice?.addEventListener("change", () => {
+    const item = sections.findIndex(([id]) => id === sectionChoice.value);
+    if (item !== -1) selectTab(item, false);
+  });
+  phoneLayout?.addEventListener?.("change", labelPanel);
   selectTab(0,false);
 })();

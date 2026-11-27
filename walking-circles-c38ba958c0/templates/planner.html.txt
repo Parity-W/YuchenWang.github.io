@@ -2,19 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#681b36">
 <title>Walk planner · Walking Circles</title>
-<link rel="stylesheet" href="./planner.css?v=3d402bc7058e">
-<script src="./planner.js?v=28edda883315" defer></script>
+<link rel="stylesheet" href="./planner.css?v=e8fc790ed5ac">
+<script src="./planner.js?v=e7e675758b26" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="mast"><div class="mast-inner">
   <a class="brand" href="./index.html"><span class="mark" aria-hidden="true"></span>Walking Circles</a>
-  <nav aria-label="Main navigation"><a href="./index.html">Activity report</a><button id="manage-nav" type="button" class="active" aria-pressed="true">Walk planner</button><button id="join-nav" type="button" aria-pressed="false">Join a walk</button></nav>
+  <nav aria-label="Main navigation"><a href="./index.html">Activity report</a><button id="manage-nav" type="button" class="active" aria-controls="manage-view" aria-pressed="true">Walk planner</button><button id="join-nav" type="button" aria-controls="join-view" aria-pressed="false">Join a walk</button></nav>
 </div></header>
 <main id="main" tabindex="-1">
   <div id="flash" role="status" aria-live="polite"></div>
@@ -22,44 +22,45 @@
   <section id="manage-view">
     <div class="intro"><p class="eyebrow">Village CARE / Organizer workspace</p><h1>Walk planner<span>.</span></h1><p>Set a date, share an invitation and keep a record of who walked.</p></div>
     <div class="layout">
-      <aside class="schedule"><div class="aside-heading"><h2>Your walks</h2><button type="button" id="new-walk" class="small">+ New</button></div>
+      <aside class="schedule"><div class="aside-heading"><h2>Your walks</h2><button type="button" id="new-walk" class="small">+ New walk</button></div>
         <div id="walk-list"></div>
-        <div class="backup"><h3>Device backup</h3><p>Your walks and register stay in this browser. Keep backups somewhere private.</p>
+        <label id="walk-picker-label" class="walk-picker" hidden>Choose a saved walk<select id="walk-picker"></select></label>
+        <details class="backup" id="device-backup"><summary>Device backup</summary><p>Your walks and register stay in this browser. Keep backups somewhere private.</p>
         <button id="backup" type="button" class="text-btn">Download backup</button>
         <button id="restore" type="button" class="text-btn">Import backup</button><input type="file" id="backup-file" accept=".json,application/json" hidden>
-        <small>Imports add missing walks and keep existing records.</small></div>
+        <small>Imports add missing walks and keep existing records.</small></details>
       </aside>
       <div class="workarea">
         <div class="walk-heading"><p class="eyebrow" id="walk-context">Walk details</p><h2 id="walk-title">Plan a walk</h2><p id="walk-subtitle">Start with the date and meeting point.</p></div>
-        <div class="sections" id="sections" aria-label="Walk sections" hidden>
-          <button type="button" data-panel="details">Details</button><button type="button" data-panel="route">Route booking</button>
-          <button type="button" data-panel="applications">Applications</button><button type="button" data-panel="record">Walk record</button>
+        <div class="sections" id="sections" role="group" aria-label="Walk sections" hidden>
+          <button type="button" data-panel="details" aria-controls="panel-details">Details</button><button type="button" data-panel="route" aria-controls="panel-route">Route booking</button>
+          <button type="button" data-panel="applications" aria-controls="panel-applications">Applications</button><button type="button" data-panel="record" aria-controls="panel-record">Walk record</button>
         </div>
-        <section data-section="details">
+        <section data-section="details" id="panel-details">
           <form id="walk-form">
             <label>Walk name<input name="title" required maxlength="100" placeholder="e.g. Tuesday campus loop"></label>
             <div class="form-grid thirds"><label>Date<input type="date" name="date" required></label><label>Start time<input type="time" name="start" required value="19:30"></label><label>End time<input type="time" name="end" required value="20:00"></label></div>
             <p class="hint">Walk times are in Hong Kong time (HKT).</p>
             <label>Meeting point<input name="meeting" required maxlength="180" placeholder="e.g. Village CARE, 3F podium"></label>
             <label>Route<input name="routeName" required maxlength="150" placeholder="e.g. Campus loop"></label>
-            <label>Organizer email <span>(optional)</span><input type="email" name="reply" maxlength="160" placeholder="An address you can share with invitees"></label>
+            <label>Organizer email <span>(optional)</span><input type="email" inputmode="email" autocapitalize="none" spellcheck="false" name="reply" maxlength="160" placeholder="An address you can share with invitees"></label>
             <button class="primary" type="submit">Save walk</button>
           </form>
-          <div id="invite-box" class="inset" hidden><h3>Invite participants</h3><p>The link shares the walk details and organizer email. Send an updated link if plans change.</p><label class="sr" for="invite-url">Invitation link</label><div class="copy-row"><input id="invite-url" readonly><button id="copy-invite" type="button" class="secondary">Copy link</button></div><a id="preview-invite" class="text-btn" target="_blank" rel="noopener noreferrer">Preview invitation</a></div>
+          <div id="invite-box" class="inset" hidden><h3>Invite participants</h3><p>The link shares the walk details and organizer email. Send an updated link if plans change.</p><label class="sr" for="invite-url">Invitation link</label><div class="copy-row"><input id="invite-url" readonly><button id="copy-invite" type="button" class="secondary">Copy link</button><button id="share-invite" type="button" class="primary" hidden>Share invitation</button></div><a id="preview-invite" class="text-btn" target="_blank" rel="noopener noreferrer">Preview invitation</a></div>
           <button type="button" id="delete-walk" class="quiet danger" hidden>Delete this walk and its records</button>
         </section>
-        <section data-section="route" hidden><h3 class="section-title">Route booking</h3><p class="section-intro">Contact the route or venue manager if a booking is required. Record their reply here.</p>
+        <section data-section="route" id="panel-route" hidden><h3 class="section-title">Route booking</h3><p class="section-intro">Contact the route or venue manager if a booking is required. Record their reply here.</p>
           <form id="route-form"><label>Booking status<select name="status"><option value="to-check">To check</option><option value="not-required">No booking required</option><option value="requested">Requested</option><option value="confirmed">Confirmed</option><option value="unavailable">Unavailable</option></select></label>
-            <div class="form-grid"><label>Venue contact <span>(optional)</span><input name="contact" maxlength="120"></label><label>Venue email <span>(optional)</span><input type="email" name="email" maxlength="160"></label></div>
+            <div class="form-grid"><label>Venue contact <span>(optional)</span><input name="contact" maxlength="120"></label><label>Venue email <span>(optional)</span><input type="email" inputmode="email" autocapitalize="none" spellcheck="false" name="email" maxlength="160"></label></div>
             <label>Booking reference or instructions <span>(optional)</span><textarea name="reference" maxlength="1000" rows="3"></textarea></label>
             <div class="actions"><button class="primary" type="submit">Save booking details</button><button id="booking-email" class="secondary" type="button">Draft booking email</button></div>
           </form>
         </section>
-        <section data-section="applications" hidden><h3 class="section-title">Applications</h3><p class="section-intro">Import the application files participants send you. Review each request and confirm places directly with them.</p>
+        <section data-section="applications" id="panel-applications" hidden><h3 class="section-title">Applications</h3><p class="section-intro">Import the application files participants send you. Review each request and confirm places directly with them.</p>
           <div class="actions"><button id="import-app" type="button" class="primary">Import applications</button><input type="file" id="app-files" accept=".json,application/json" multiple hidden><button id="export-csv" type="button" class="secondary">Download register (CSV)</button></div>
           <div id="roster"></div>
         </section>
-        <section data-section="record" hidden><h3 class="section-title">Walk record</h3><p class="section-intro">Mark attendance after the walk and save a short handover for the next organizer.</p>
+        <section data-section="record" id="panel-record" hidden><h3 class="section-title">Walk record</h3><p class="section-intro">Mark attendance after the walk and save a short handover for the next organizer.</p>
           <div id="attendance"></div>
           <form id="record-form"><label>Session status<select name="status"><option value="planned">Planned</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label>
             <label>Session notes <span>(optional)</span><textarea name="notes" maxlength="3500" rows="4" placeholder="What worked? Any route changes or follow-up for next time?"></textarea></label>
@@ -75,13 +76,13 @@
     <div class="workarea"><div class="walk-heading"><p class="eyebrow">Walking Circles</p><h2>Your application</h2><p>Prepare your details here, then send your file privately to the organizer.</p></div>
       <form id="join-form">
         <fieldset><legend>I would like to</legend><div class="roles"><label><input type="radio" name="role" value="resident" checked> Join as a resident</label><label><input type="radio" name="role" value="facilitator"> Apply as a facilitator</label></div></fieldset>
-        <label>Name<input name="name" autocomplete="name" required maxlength="100"></label><label>Contact email<input name="email" type="email" autocomplete="email" required maxlength="160"></label>
+        <label>Name<input name="name" autocomplete="name" required maxlength="100"></label><label>Contact email<input name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="email" required maxlength="160"></label>
         <label id="preference-label">Preferred walk or group <span>(optional)</span><input name="preference" maxlength="150"></label>
         <label id="experience-label" hidden>Why would you like to facilitate? <span>(optional)</span><textarea name="experience" rows="3" maxlength="500"></textarea></label>
         <button class="primary" type="submit">Prepare application</button>
       </form>
-      <div id="application-ready" class="inset" hidden tabindex="-1"><h3>Ready to send</h3><p>Download the application, attach it to an email or private message, and send it to the walk organizer. They will confirm your place directly.</p>
-      <div class="actions"><button id="download-app" class="primary" type="button">Download application</button><a id="send-app" class="secondary">Open email draft</a></div><button id="clear-app" type="button" class="text-btn">Finish and clear this form</button></div>
+      <div id="application-ready" class="inset" hidden tabindex="-1"><h3>Ready to send</h3><p id="send-help">Download your application file and attach it to an email or private message to the organizer. They will confirm your place directly.</p>
+      <div class="actions"><button id="share-app" class="primary" type="button" hidden>Share application file</button><button id="download-app" class="primary" type="button">Download application</button><a id="send-app" class="secondary">Open email draft</a></div><button id="clear-app" type="button" class="text-btn">Finish and clear this form</button></div>
     </div></div>
   </section>
 </main>

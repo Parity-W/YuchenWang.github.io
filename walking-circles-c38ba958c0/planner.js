@@ -178,18 +178,32 @@ function showPanel(key) {
   for (const el of $$('[data-panel]')) el.setAttribute('aria-pressed', el.dataset.panel === key);
   for (const el of $$('[data-section]')) el.hidden = el.dataset.section !== key;
 }
+function selectWalk(id) {
+  selectedId = id;
+  panel = 'details';
+  renderWalk();
+}
 function renderWalk() {
   const walk = current(), saved = !!walk;
   const list = $('#walk-list');
+  const picker = $('#walk-picker');
+  const placeholder = node('option', 'Select a walk');
+  placeholder.value = ''; placeholder.disabled = true;
+  picker.replaceChildren(placeholder);
+  $('#walk-picker-label').hidden = state.walks.length === 0;
   list.replaceChildren();
   if (!state.walks.length) list.append(node('p', 'Your saved walks will appear here.', 'empty'));
   for (const option of [...state.walks].sort((a,b) => (b.date+b.start).localeCompare(a.date+a.start))) {
     const btn = node('button', undefined, 'walk-row');
     btn.type = 'button'; btn.setAttribute('aria-current', option.id === selectedId);
     btn.append(node('span', option.title), node('small', dateText(option.date) + ' · ' + option.start));
-    btn.onclick = () => { selectedId = option.id; panel = 'details'; renderWalk(); };
+    btn.onclick = () => selectWalk(option.id);
     list.append(btn);
+    const item = node('option', dateText(option.date) + ' · ' + option.start + ' · ' + option.title);
+    item.value = option.id;
+    picker.append(item);
   }
+  picker.value = selectedId || '';
   $('#sections').hidden = !saved; $('#invite-box').hidden = !saved; $('#delete-walk').hidden = !saved;
   $('#backup').disabled = !state.walks.length;
   $('#walk-title').textContent = walk?.title || 'Plan a walk';
@@ -199,6 +213,7 @@ function renderWalk() {
   if (walk) {
     setFields($('#walk-form'),walk); setFields($('#route-form'),walk.booking); setFields($('#record-form'),walk.record);
     const url = makeInvite(walk); $('#invite-url').value = url; $('#preview-invite').href = url;
+    $('#share-invite').hidden = !shareSupported({url});
     renderRoster();
   }
   showPanel(saved ? panel : 'details');
@@ -273,6 +288,8 @@ function renderJoin() {
   summary.append(details);
 }
 
+$('#walk-picker').onchange = ev => selectWalk(ev.currentTarget.value);
+$('#device-backup').open = Boolean(window.matchMedia?.('(min-width: 781px)').matches);
 $('#manage-nav').onclick = () => showView('manage');
 $('#join-nav').onclick = () => showView('join');
 $('#new-walk').onclick = () => {
@@ -297,6 +314,22 @@ walkForm.onsubmit = ev => {
     else next.walks.push(normalizeWalk({...details,people:[]}));
   }, () => { selectedId = id; renderWalk(); tell('Walk saved. Your invitation link is ready.'); });
 };
+function shareSupported(payload) {
+  const browser = window.navigator;
+  if (!browser || typeof browser.share !== 'function') return false;
+  try {
+    return typeof browser.canShare === 'function' ? browser.canShare(payload) : !payload.files;
+  } catch {
+    return false;
+  }
+}
+async function share(payload, fallback) {
+  try { await window.navigator.share(payload); }
+  catch (error) {
+    if (error?.name !== 'AbortError') tell(fallback, true);
+  }
+}
+$('#share-invite').onclick = () => share({url: $('#invite-url').value}, 'Sharing is unavailable. Use Copy link to send the invitation.');
 $('#copy-invite').onclick = async () => {
   const input = $('#invite-url');
   try { await navigator.clipboard.writeText(input.value); tell('Invitation link copied.'); }
@@ -385,9 +418,24 @@ $('#export-csv').onclick = () => {
   download('walk-register-' + walk.date + '.csv', csv([columns,...rows]),'text/csv;charset=utf-8');
 };
 const joinForm = $('#join-form');
+const defaultSendHelp = $('#send-help').textContent;
+const applicationName = app => 'walk-application-' + app.id.slice(0, 8) + '.json';
+let sharedFile = null;
+function configureApplicationSharing(app) {
+  sharedFile = null;
+  if (typeof window.File === 'function' && typeof window.navigator?.canShare === 'function') {
+    const file = new window.File([JSON.stringify(app, null, 2)], applicationName(app), {type: 'application/json'});
+    if (shareSupported({files: [file]})) sharedFile = file;
+  }
+  $('#share-app').hidden = !sharedFile;
+  $('#send-help').textContent = sharedFile ? 'Share the application file privately with the organizer, or download it and attach it to an email. They will confirm your place directly.' : defaultSendHelp;
+}
+$('#share-app').onclick = () => {
+  if (prepared && sharedFile) return share({files: [sharedFile]}, 'Sharing is unavailable. Download the application and attach it to a private message or email.');
+};
 joinForm.oninput = () => {
   $('#experience-label').hidden = joinForm.elements.role.value !== 'facilitator';
-  prepared = null; $('#application-ready').hidden = true;
+  prepared = null; sharedFile = null; $('#application-ready').hidden = true;
 };
 joinForm.onsubmit = ev => {
   ev.preventDefault();
@@ -398,14 +446,15 @@ joinForm.onsubmit = ev => {
     const message = 'Hello,\n\nI would like to ' + (prepared.role === 'facilitator' ? 'apply as a peer facilitator' : 'register as a resident') +
       (invitation ? ' for ' + invitation.title : ' for a Walking Circles session') + '. My application file is attached. Please confirm the next steps.\n\nThank you,\n' + prepared.name;
     $('#send-app').href = mail(invitation?.reply || '', subject, message);
-    $('#application-ready').hidden = false; $('#application-ready').focus(); tell('Application prepared. Download it and send it to the organizer.');
+    configureApplicationSharing(prepared);
+    $('#application-ready').hidden = false; $('#application-ready').focus(); tell('Application ready to send.');
   } catch (error) { tell(error.message,true); }
 };
 $('#download-app').onclick = () => {
-  if (prepared) download('walk-application-' + prepared.id.slice(0,8) + '.json',prepared);
+  if (prepared) download(applicationName(prepared),prepared);
 };
 $('#clear-app').onclick = () => {
-  prepared = null;
+  prepared = null; sharedFile = null;
   joinForm.reset();
   $('#experience-label').hidden = true;
   $('#application-ready').hidden = true;
