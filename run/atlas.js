@@ -49,7 +49,11 @@ function label(run) {
 }
 
 const pace = lap => lap.time / lap.dist;
+function distanceMismatch(r) {
+  return r.synced && Math.abs(sum(r.laps.map(l => l.dist)) - r.summary.dist) > .05 * r.summary.dist;
+}
 const full = run => {
+  if (distanceMismatch(run)) return [];
   // Compare consecutive equal-length laps only. Keep a 10 m tolerance for GPS rounding.
   const length = run.laps[0]?.dist;
   const splits = [];
@@ -57,7 +61,8 @@ const full = run => {
     if (Math.abs(lap.dist - length) > Math.min(.01001, length*.02)) break;
     splits.push(lap);
   }
-  return splits.length >= run.laps.length-1 ? splits : [];
+  if (splits.length === run.laps.length) return splits;
+  return splits.length === run.laps.length-1 && run.laps.at(-1).dist < length ? splits : [];
 };
 const comparable = () => runs.filter(r => full(r).length >= 2);
 function measureRun(r, key) {
@@ -169,14 +174,17 @@ function showSplits() {
         `<div><dt>${x.name}</dt><dd>${reading(l,x)} ${x.unit}</dd></div>`).join('')}</dl>
       </details>`;
   }).join('');
+  const difference = r.synced && Math.abs(km-s.dist) > .01
+    ? `Recorded laps total ${km.toFixed(2)} km. Garmin’s activity total is ${s.dist.toFixed(2)} km.
+       ${distanceMismatch(r) ? 'The difference exceeds 5%, so this run is excluded from split comparisons.' : ''}` : '';
   main.innerHTML = `${summary(s.dist,s.time,r.synced ? ['Splits',r.laps.length] : ['Time',clock(s.time)],
-    [r.synced ? ['Best full split',best] : ['Avg HR',measureRun(r,'hr')+' bpm'],['Cadence',measureRun(r,'cad')+' spm']])}
+    [r.synced ? ['Best full split',best] : ['Avg HR',measureRun(r,'hr')+' bpm'],['Cadence',measureRun(r,'cad') === '—' ? '—' : measureRun(r,'cad')+' spm']])}
     <div class="panel">
       <div class="tools">
         <select aria-label="Run" id="run">${runs.map(a => option(a.id,label(a)+' · '+a.summary.dist.toFixed(2)+' km',r.id)).join('')}</select>
         ${rows ? `<select aria-label="Split metric" id="metric">${metrics.map(x => option(x.key,x.name+' ('+x.unit+')',metric)).join('')}</select>` : ''}
       </div>
-      ${rows ? `<p class="note">Open a split for all readings. ${values.length ? 'Dots compare equal splits, from '+(m.type==='pace' ? clock(low) : +low.toFixed(2))+' to '+(m.type==='pace' ? clock(high) : +high.toFixed(2))+' '+m.unit+'.' : ''}</p>
+      ${rows ? `<p class="note">${difference} Open a split for all readings. ${values.length ? 'Dots compare equal splits, from '+(m.type==='pace' ? clock(low) : +low.toFixed(2))+' to '+(m.type==='pace' ? clock(high) : +high.toFixed(2))+' '+m.unit+'.' : ''}</p>
       <div class="split-head"><span>Lap</span><span>km</span><span>${r.synced ? 'Σ km' : 'Elapsed'}</span><span></span><span>${m.unit}</span></div>
       ${rows}
       <div class="tools">
@@ -297,7 +305,7 @@ function showAnalysis() {
         <option value="cad">Cadence</option><option value="power">Power</option>
       </select>
     </div>
-    <p class="note">${comparable().length} of ${runs.length} runs have comparable splits. Of ${tens.length} 10K runs with ten kilometre splits, <b>${label(steady.r)}</b> had the steadiest splits. Its second 5 km was ${Math.abs(Math.round(steady.change*steady.count))} seconds ${steady.change < 0 ? 'faster' : 'slower'} than its first.</p>
+    <p class="note">${comparable().length} of ${runs.length} runs have comparable splits. Of ${tens.length} 10K runs with ten 1 km splits, <b>${label(steady.r)}</b> had the steadiest splits. Its second 5 km was ${Math.abs(Math.round(steady.change*steady.count))} seconds ${steady.change < 0 ? 'faster' : 'slower'} than its first.</p>
     <div id="comparison"></div>
     <details>
       <summary>Running form vs pace</summary>
@@ -368,9 +376,11 @@ render();
 
 // Only the CI-generated numeric feed is read here. No Garmin credentials in the browser.
 const feedURL = 'https://raw.githubusercontent.com/Parity-W/YuchenWang.github.io/run-data/garmin.json';
-let lastUpdate = '', checking = false;
+let lastUpdate = '', revision = 0, checking = false;
 function importActivities(feed) {
-  if (feed.version !== 2 || !Array.isArray(feed.activities) || Object.keys(feed).length !== 2) {
+  if (feed.version !== 2 || !Array.isArray(feed.activities) ||
+      !Object.keys(feed).every(k => ['version','revision','activities'].includes(k)) ||
+      (Object.hasOwn(feed,'revision') && (!Number.isSafeInteger(feed.revision) || feed.revision < 0 || feed.revision >= 1e9))) {
     throw Error('Invalid feed');
   }
   function measurement(row) {
@@ -400,6 +410,9 @@ async function refreshFeed() {
     const body = await response.text();
     const feed = JSON.parse(body);
     const fresh = importActivities(feed);
+    // An older cached response must never replace a newer snapshot.
+    if ((feed.revision ?? 0) < revision) return;
+    revision = feed.revision ?? 0;
     syncStatus = 'Garmin Connect · ' + fresh.length + ' runs · ' +
       fresh.filter(r => r.laps.length).length + ' with splits';
     if (body === lastUpdate) return;

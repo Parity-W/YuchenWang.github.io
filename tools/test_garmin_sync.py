@@ -8,7 +8,6 @@ from garmin_fit_sdk import Encoder
 import garmin_sync as api
 
 
-
 def activity(**changes):
     row = dict(activityId=12345, ownerDisplayName=api.OWNER, privacy={"typeKey":"private"},
                activityType={"typeKey":"running"}, distance=2000, duration=503,
@@ -33,7 +32,7 @@ def sample():
 class TestGarmin(unittest.TestCase):
     def test_private_fit_is_stripped_to_exact_allowlist(self):
         feed = api.build([activity()], {}, lambda _: api.extract_laps(sample()))
-        self.assertEqual(feed, {"version": 2, "activities": [
+        self.assertEqual(feed, {"version": 2, "revision": 1, "activities": [
             {"dist": 2, "pace": 251.5, "cad": 170, "laps": [
                 {"dist": 1, "pace": 251, "cad": 170},
                 {"dist": 1, "pace": 252, "cad": 170}]}]})
@@ -54,7 +53,7 @@ class TestGarmin(unittest.TestCase):
         for permission in ("private", "subscribers", "public"):
             new = api.build([activity(privacy={"typeKey":permission})], old, lambda _: [])
             self.assertEqual(new["activities"], [{"dist":2, "pace":251.5, "cad":170, "laps":[]}])
-            self.assertEqual(set(new), {"version","activities"})
+            self.assertEqual(set(new), {"version","revision","activities"})
 
     def test_rejects_unknown_fields_in_cache_and_laps(self):
         for extra in ({"startTime":"18:22"}, {"hr":150}, {"lat":22.3}, {"power":300},
@@ -73,6 +72,27 @@ class TestGarmin(unittest.TestCase):
         self.assertEqual(api.build([activity()], before, self.fail), before)
         improved = api.build([activity()], before, lambda _: api.extract_laps(sample()), retry=True)
         self.assertEqual(len(improved["activities"][0]["laps"]), 2)
+        self.assertEqual(improved["revision"], before["revision"] + 1)
+        for revision in ("2026-12-01", -1, None, True):
+            with self.assertRaises(api.SyncError):
+                api.validate({**improved, "revision": revision})
+
+    def test_recorded_splits_after_distance_adjustment(self):
+        original = api.extract_laps(sample())
+        updated = api.build([activity(distance=2500)], {}, lambda _: original)
+        self.assertEqual(updated["activities"][0]["laps"], original)
+        self.assertEqual(updated["activities"][0]["dist"], 2.5)
+        incomplete = api.build([activity()], {}, lambda _: original[:1])
+        self.assertEqual(incomplete["activities"][0]["laps"], [])
+
+    def test_backfill_in_batches(self):
+        with patch.object(api, "MAX_FILES", 2):
+            rows = [activity(activityId=i, duration=503+i) for i in range(4)]
+            first = api.build(rows, {}, lambda _: api.extract_laps(sample()))
+            second = api.build(rows, first, lambda _: api.extract_laps(sample()), retry=True)
+            self.assertEqual(sum(bool(run["laps"]) for run in first["activities"]), 2)
+            self.assertTrue(all(run["laps"] for run in second["activities"]))
+            self.assertEqual(second, api.build(rows, second, self.fail, retry=True))
 
     def test_same_totals_are_not_same_run(self):
         rows = [activity(activityId=1),activity(activityId=2)]

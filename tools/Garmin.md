@@ -11,12 +11,12 @@
 
 The importer reads running activities from the configured Garmin account, **including private runs**. It leaves each activity’s Garmin visibility unchanged. From 31 October 2026 onward, it publishes only distance (km), pace (seconds/km) and available cadence (steps/minute) for the run and each recorded split. The page assigns numbers in order, so adding an older run or deleting a run can change its number. The split CSV contains only the split number and these same metrics.
 
-The `run-data` branch is public. The numeric feed contains no dates, departure times, locations, activity IDs, names, heart rate or power. Raw FIT files and authorization tokens stay in memory during the job. Git history retains earlier versions and commit times. Publication time and ordering can give clues about when an upload happened. The original training export of 12 runs and personal bests through 30 October 2026 stays separate to avoid duplicates.
+The `run-data` branch is public. The file includes a revision number to prevent older cached responses from replacing newer ones. The numeric feed contains no dates, departure times, locations, activity IDs, names, heart rate or power. Raw FIT files and authorization tokens stay in memory during the job. Git history retains earlier versions and commit times. Publication time and ordering can give clues about when an upload happened. The original training export of 12 runs and personal bests through 30 October 2026 stays separate to avoid duplicates.
 
 ## Update behavior
 
 - GitHub schedules a check every five minutes. Runs can queue or be delayed. A visible page checks the public file every minute and again on returning to the tab.
-- Every check reconciles activity summaries, including deletions. It downloads at most 16 missing FIT files per pass. If a file has no usable laps or the splits disagree with the summary, only the run summary appears. A manual run or the daily retry window (00 UTC) retries missing splits.
+- Every check reconciles activity summaries, including deletions. It downloads at most 16 missing FIT files per pass. Split totals must agree with the recorded duration and distance to within 5%. If the duration agrees to within 1%, the original split distances are retained even when the activity distance has changed. The page flags differences over 10 metres and excludes discrepancies over 5% from comparisons. Unusable or incomplete files leave just the summary. A manual run or the daily retry window (00 UTC) retries missing splits.
 - The analysis compares equal-length splits. It excludes any short final lap and skips runs without two comparable splits. Personal bests come from the original export.
 - An invalid key, rate limit, unverified account or invalid feed stops publication and preserves the previous file. Check the Actions run if the page is stale. If GitHub disables scheduling due to inactivity, choose **Enable workflow**.
 

@@ -148,8 +148,9 @@ def validate(feed):
                 not number(entry.get("pace")) or
                 ("cad" in entry and (not number(entry["cad"]) or entry["cad"] > 350))):
             raise SyncError("Unexpected data in the metrics feed.")
-    if (not isinstance(feed, dict) or set(feed) != {"version", "activities"} or
-            feed["version"] != 2 or not isinstance(feed["activities"], list)):
+    if (not isinstance(feed, dict) or set(feed) - {"version", "revision", "activities"} or
+            type(feed.get("revision", 0)) is not int or not 0 <= feed.get("revision", 0) < 10**9 or
+            feed.get("version") != 2 or not isinstance(feed.get("activities"), list)):
         raise SyncError("Invalid feed structure.")
     for run in feed["activities"]:
         check(run, "run")
@@ -160,11 +161,13 @@ def validate(feed):
 
 
 def compatible(summary, laps):
-    # Use seconds internally to verify that the splits cover the recorded activity.
-    distance = sum(l["dist"] for l in laps)
-    duration = sum(l["dist"] * l["pace"] for l in laps)
-    return (abs(distance - summary["dist"]) <= .05 * summary["dist"] and
-            abs(duration / (summary["pace"] * summary["dist"]) - 1) <= .05)
+    # Garmin may revise the activity distance without rewriting recorded FIT laps.
+    # Keep the original metrics if the laps cover the same timer interval.
+    distance = sum(lap["dist"] for lap in laps)
+    duration = sum(lap["dist"] * lap["pace"] for lap in laps)
+    time_error = abs(duration / (summary["pace"] * summary["dist"]) - 1)
+    distance_error = abs(distance / summary["dist"] - 1)
+    return time_error <= .01 or (time_error <= .05 and distance_error <= .05)
 
 
 def build(rows, previous, fetch_laps, retry=False):
@@ -218,7 +221,11 @@ def build(rows, previous, fetch_laps, retry=False):
                 print("Split coverage differs from summary.")
                 laps = []
         activities.append({**summary, "laps": laps or []})
-    feed = {"version": 2, "activities": activities}
+    # Public caches may return older snapshots. Sequence the file without any dates.
+    unchanged = previous.get("version") == 2 and previous_runs == activities
+    revision = previous.get("revision", 0) if previous.get("version") == 2 else 0
+    feed = {"version": 2, "revision": revision if revision and unchanged else revision + 1,
+            "activities": activities}
     validate(feed)
     return feed
 
