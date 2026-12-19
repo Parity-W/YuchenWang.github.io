@@ -274,10 +274,10 @@ dialog::backdrop { background: #101d19bd; }
   .primary-nav { margin-block: 1.4rem; }
   .primary-nav a { padding-inline: 0; text-align: center; }
   html[lang="en"] .primary-nav {
-    grid-template-columns: 1fr 1.65fr .8fr 1.25fr;
-    gap: 1.7vw;
+    grid-template-columns: repeat(4, auto);
+    gap: 2.3vw;
   }
-  html[lang="en"] .primary-nav a { font-size: clamp(.95rem, 4.1vw, 1.2rem); }
+  html[lang="en"] .primary-nav a { font-size: clamp(1rem, 4.65vw, 1.23rem); }
   #cv-access-trigger { float: none; display: block; margin: .9rem auto 1.35rem; width: 8.5rem; }
   .profile-heading { justify-content: center; gap: .2rem; }
   .profile-heading h1 { font-size: 1.6rem; margin: 0; }
@@ -290,7 +290,7 @@ dialog::backdrop { background: #101d19bd; }
   .education img { width: 44px; }
   h1 { font-size: 1.75rem; }
 }
-@media (max-width: 359px) {
+@media (max-width: 299px) {
   html[lang="en"] .primary-nav { grid-template-columns: repeat(2, 1fr); gap: .6rem; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
