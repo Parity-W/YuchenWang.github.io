@@ -16,7 +16,7 @@
  <meta property="og:type" content="website">
  <meta property="og:url" content="https://parity-w.github.io/YuchenWang.github.io/cn/life.html">
  <link rel="icon" href="../img/wolf.icon">
- <link rel="stylesheet" href="../css/personal-site.css?v=sky3">
+ <link rel="stylesheet" href="../css/personal-site.css?v=sky5">
  <script src="../js/personal-site.js?v=sky2" defer></script>
 </head>
 <body data-page="life">
@@ -30,29 +30,25 @@
   <nav class="primary-nav" aria-label="主要导航">
     <a href="index.html">主页</a>
     <a href="scholar.html">学术</a>
-    <a href="life.html" aria-current="page">生活</a>
+    <a href="life.html" id="current-page" aria-current="page">生活</a>
     <a href="share.html">分享</a>
   </nav>
 </header>
-<main id="main" tabindex="-1">
-  <h1>生活与运动</h1>
+<main id="main" tabindex="-1" aria-labelledby="current-page">
+  <section id="table-tennis">
+    <h2>乒乓球</h2>
+    <figure>
+      <button aria-label="查看大图：2022年物理学院乒乓球比赛" class="media-button" data-caption="2022年物理学院乒乓球比赛" data-image="../life/pingpang/image.jpeg" type="button"><img alt="2022年物理学院乒乓球比赛" decoding="async" loading="lazy" src="../life/pingpang/image.jpeg" width="1142" height="761"></button>
+      <figcaption>2022年物理学院乒乓球比赛</figcaption>
+    </figure>
+  </section>
 
-  <section>
-    <h2>球类运动</h2>
-    <article id="table-tennis">
-      <h3>乒乓球</h3>
-      <figure>
-        <button aria-label="查看大图：2022年物理学院乒乓球比赛" class="media-button" data-caption="2022年物理学院乒乓球比赛" data-image="../life/pingpang/image.jpeg" type="button"><img alt="2022年物理学院乒乓球比赛" decoding="async" loading="lazy" src="../life/pingpang/image.jpeg" width="1142" height="761"></button>
-        <figcaption>2022年物理学院乒乓球比赛</figcaption>
-      </figure>
-    </article>
-    <article id="basketball">
-      <h3>篮球</h3>
-      <figure>
-        <button aria-label="查看大图：20物理联队风采" class="media-button" data-caption="20物理联队风采" data-image="../life/basketball/2023院赛.jpg" type="button"><img alt="20物理联队风采" decoding="async" loading="lazy" src="../life/basketball/2023院赛.jpg" width="4000" height="3000"></button>
-        <figcaption>20物理联队风采</figcaption>
-      </figure>
-    </article>
+  <section id="basketball">
+    <h2>篮球</h2>
+    <figure>
+      <button aria-label="查看大图：20物理联队风采" class="media-button" data-caption="20物理联队风采" data-image="../life/basketball/2023院赛.jpg" type="button"><img alt="20物理联队风采" decoding="async" loading="lazy" src="../life/basketball/2023院赛.jpg" width="4000" height="3000"></button>
+      <figcaption>20物理联队风采</figcaption>
+    </figure>
   </section>
 
   <section id="running">
