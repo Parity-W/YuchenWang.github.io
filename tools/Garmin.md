@@ -1,5 +1,12 @@
 # Run Atlas · Garmin Connect
 
+## Reading the dashboard
+
+- **Log** filters the combined activity list by source, distance range, original group or search text. The totals and CSV refer to every matching row, including rows on other pages. The new activity CSV excludes local dates and uses public values and derived metrics. The history chart shows up to 32 matching Garmin runs in feed order, or the original export in file order when there are no matching Garmin runs.
+- **Splits** can compare the recorded laps with a constant pace or another run. The default uses the median of at least three other activity paces within ±15% of the distance. Smaller samples default to the current activity’s average. A peer needs at least two equal starting lap lengths. Cumulative gaps stop at the first unequal lap. A gap can differ from a summary calculation if Garmin revised the activity distance.
+- **Analysis** ranks each run’s fastest consecutive 1, 3, 5 or 10 exact one-kilometre laps. A lap of any other length breaks the window. Follow a result to highlight its laps. A faster effort between lap markers cannot be recovered from these data. Imported personal records remain separate.
+- **Verification** uses `node --test tools/test_efforts.cjs` for the browser calculations. The existing Python sync suite needs the version of the Garmin FIT SDK pinned in the workflow.
+
 ## Turn on automatic updates
 
 1. Sign in to the [Garmin Personal API key page](https://connect.garmin.com/app/settings/personalApiToken) with the account linked in Run Atlas. Create a key and choose its expiry.

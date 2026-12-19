@@ -6,7 +6,7 @@ let syncStatus = 'Checking for Garmin runs…';
 const records = training.personalRecords;
 const dateKey = 'runAtlasDatesV2';
 const dates = loadDates();
-let current = runs[0], metric = 'pace', group = '', order = 'date', target = 10;
+let current = runs[0], metric = 'pace', target = 10;
 
 function loadDates() {
   try {
@@ -88,60 +88,6 @@ function spark(run) {
   return `<svg viewBox="0 0 116 36" class="spark" aria-hidden="true"><path d="M2 18H114"/>
     <polyline points="${points.join(' ')}"/></svg>`;
 }
-function showLog() {
-  if (group && !runs.some(r => r.group === group)) group = '';
-  const selected = runs.filter(r => !group || r.group === group);
-  const sort = {
-    group: (a,b) => a.summary.dist - b.summary.dist,
-    pace: (a,b) => pace(a.summary) - pace(b.summary),
-    date: (a,b) => (b.number || 0) - (a.number || 0) || (dates[b.id] || '').localeCompare(dates[a.id] || '')
-  };
-  selected.sort(sort[order]);
-  const distance = sum(selected.map(r => r.summary.dist));
-  const time = sum(selected.map(r => r.summary.time));
-  const cadence = weighted(selected.map(r => r.summary),'cad');
-  const groups = [...new Set(runs.map(r => r.group))].sort((a,b) => parseInt(a)-parseInt(b));
-  main.innerHTML = `
-    ${summary(distance,time,['Avg cadence',Number.isFinite(cadence) ? Math.round(cadence)+' spm' : '—'],
-      [['Runs',selected.length],['Longest',Math.max(...selected.map(r=>r.summary.dist)).toFixed(2)+' km']])}
-    <div class="panel">
-    <div class="tools">
-      <h2>Training log</h2>
-      <div class="filters-inline">
-        <select id="group" aria-label="Filter by distance">
-          ${option('', 'All distances', group)}${groups.map(g => option(g,g,group)).join('')}
-        </select>
-        <select id="order" aria-label="Sort runs">
-          ${option('date','Latest first',order)}${option('group','By distance',order)}${option('pace','Fastest pace',order)}
-        </select>
-      </div>
-    </div>
-    <table class="log">
-      <thead><tr><th>Run</th><th>km</th><th>/ km</th><th>spm</th>
-        <th class="wide">Splits</th></tr></thead>
-      <tbody>${selected.map(r => `<tr><th scope="row">
-        <a href="#splits/${r.id}">${label(r)} →</a>${!r.synced && dates[r.id] ? '<small>'+dates[r.id]+'</small>' : ''}
-        </th><td>${r.summary.dist.toFixed(2)}</td><td>${clock(pace(r.summary))}</td>
-        <td>${measureRun(r,'cad')}</td><td class="wide">${spark(r)}</td></tr>`).join('')}
-      </tbody>
-    </table>
-    <details><summary>Data &amp; dates</summary>
-      <p id="sync-state" role="status">${syncStatus}</p>
-      <p>Garmin runs are numbered without dates. The original export through ${training.meta.generated} is separate.
-      Dates you add to that export stay in this browser.</p>
-      <p>Average pace is total time divided by distance. Cadence is weighted by time where available. Split lines show deviations from each run’s mean, faster above the line. A dash means the reading is unavailable.</p>
-      <button id="dates">Export dates</button>
-    </details></div>`;
-  for (const id of ['group','order']) {
-    document.getElementById(id).onchange = e => {
-      if (id === 'group') group = e.target.value;
-      else order = e.target.value;
-      showLog();
-      document.getElementById(id).focus();
-    };
-  }
-  document.getElementById('dates').onclick = () => saveFile('run-dates.json', JSON.stringify(dates,null,2), 'application/json');
-}
 
 function value(l, key) {
   if (key === 'pace') return pace(l);
@@ -154,7 +100,16 @@ function reading(l, m) {
   return m.type === 'pace' ? clock(v) : String(+v.toFixed(2));
 }
 function showSplits() {
+  if (!current) {
+    main.innerHTML = `<section class="panel"><h2>Run unavailable</h2>
+      <p id="sync-state" role="status">${syncStatus}</p>
+      <p>This run is missing from the loaded data. Garmin run numbers can change after a sync.</p>
+      <a href="#log">Return to training log →</a></section>`;
+    return;
+  }
   const r = current, s = r.summary;
+  const [start,end] = (location.hash.split('/')[2] || '').split('-').map(Number);
+  const effort = AtlasEfforts.rank([r],end-start+1).find(e => e.start === start && e.end === end);
   const metrics = training.metrics.filter(m => r.laps.some(l => Number.isFinite(value(l,m.key))));
   if (!metrics.some(m => m.key === metric)) metric = 'pace';
   const m = metrics.find(m => m.key === metric) || training.metrics[0];
@@ -166,7 +121,7 @@ function showSplits() {
     km += l.dist;
     const complete = laps.includes(l), v = value(l,metric);
     const position = high === low ? 50 : 100 * (v - low) / (high - low);
-    return `<details class="split">
+    return `<details class="split${effort && l.lap >= start && l.lap <= end ? ' marked' : ''}">
       <summary><b>${l.lap}</b><span>${r.synced ? +l.dist.toFixed(3) : l.dist}</span><span>${r.synced ? km.toFixed(2) : clock(l.cum)}</span>
         <span class="ruler">${complete && Number.isFinite(v) ? `<i style="left:${position}%"></i>` : ''}</span>
         <strong>${reading(l,m)}</strong></summary>
@@ -184,6 +139,8 @@ function showSplits() {
         <select aria-label="Run" id="run">${runs.map(a => option(a.id,label(a)+' · '+a.summary.dist.toFixed(2)+' km',r.id)).join('')}</select>
         ${rows ? `<select aria-label="Split metric" id="metric">${metrics.map(x => option(x.key,x.name+' ('+x.unit+')',metric)).join('')}</select>` : ''}
       </div>
+      <section id="benchmark" aria-label="Pacing context"></section>
+      ${effort ? `<p class="effort-note">Highlighted · ${end-start+1} km in ${clock(effort.time)} · ${start === end ? 'Lap '+start : 'Laps '+start+'–'+end} <a href="#analysis">Back to best efforts →</a></p>` : ''}
       ${rows ? `<p class="note">${difference} Open a split for all readings. ${values.length ? 'Dots compare equal splits, from '+(m.type==='pace' ? clock(low) : +low.toFixed(2))+' to '+(m.type==='pace' ? clock(high) : +high.toFixed(2))+' '+m.unit+'.' : ''}</p>
       <div class="split-head"><span>Lap</span><span>km</span><span>${r.synced ? 'Σ km' : 'Elapsed'}</span><span></span><span>${m.unit}</span></div>
       ${rows}
@@ -193,6 +150,7 @@ function showSplits() {
       </div>` : '<p>Garmin provided a summary only. No usable lap data is available.</p>'}
       <p class="note" id="source" role="status">${r.source}${r.synced ? '' : ' · Dates stay in this browser.'}</p>
     </div>`;
+  showBenchmark(r);
   document.getElementById('run').onchange = e => location.hash = 'splits/' + e.target.value;
   if (!r.laps.length) return;
   document.getElementById('metric').onchange = e => {
@@ -237,17 +195,27 @@ function pacing(key) {
   const rows = comparable().filter(r => !r.synced || key === 'pace' || key === 'cad')
     .map(r => compare(r,key));
   const range = Math.max(...rows.map(row => Number.isFinite(row.change) ? Math.abs(row.change) : 0)) || 1;
+  const available = rows.filter(row => Number.isFinite(row.change)).length;
   const unit = {pace:'s/km',hr:'bpm',cad:'spm',power:'W'}[key];
   document.getElementById('comparison').innerHTML = `<table>
     <thead><tr><th>Run</th><th>Blocks</th><th>Δ ${unit}</th><th>Pace CV</th></tr></thead>
-    <tbody>${rows.map(({r,count,change,cv}) => `<tr>
+    <tbody>${rows.map(({r,count,change,cv},i) => `<tr ${i >= 8 ? 'hidden' : ''}>
       <th scope="row"><a href="#splits/${r.id}">${label(r)}</a></th>
       <td>2 × ${+(count*r.laps[0].dist).toFixed(2)} km</td>
       <td>${Number.isFinite(change) ? `<div class="delta"><span><i style="width:${50*Math.abs(change)/range}%;${change < 0 ? 'right:50%' : 'left:50%'}"></i></span>${signed(change,1)}</div>` : '—'}</td>
       <td>${cv.toFixed(1)}%</td></tr>`).join('')}</tbody></table>
-      <p class="note">Δ = last block minus first. ${key === 'pace' ? 'Negative means a faster finish.' : 'Block averages are weighted by time.'}
+      ${rows.length > 8 ? `<button id="expand-pacing" aria-expanded="false">Show all ${rows.length} runs</button>` : ''}
+      <p class="note">${available} of ${runs.length} runs have both blocks for this metric. Δ = last block minus first. ${key === 'pace' ? 'Negative means a faster finish.' : 'Block averages are weighted by time.'}
       Blocks cover equal distances, skipping partial laps and any unpaired middle lap.
       Pace CV is the standard deviation of all full-split paces divided by their mean. Lower values mean steadier pacing.</p>`;
+  const more = document.getElementById('expand-pacing');
+  if (more) more.onclick = () => {
+    const expanded = more.getAttribute('aria-expanded') === 'true';
+    for (const row of main.querySelectorAll('#comparison tbody tr:nth-child(n+9)')) row.hidden = expanded;
+    more.setAttribute('aria-expanded',!expanded);
+    more.textContent = expanded ? `Show all ${rows.length} runs` : 'Show first eight';
+    if (expanded) document.getElementById('comparison').scrollIntoView({block:'start'});
+  };
 }
 
 // Use one session at a time so that between-run differences do not drive the slope.
@@ -296,18 +264,19 @@ function showAnalysis() {
   const predict = d => Math.exp(my + b*(Math.log(d)-mx));
   const tens = comparable().filter(r => r.group === '10K' && full(r).length === 10 && Math.abs(r.laps[0].dist-1)<.01).map(r => compare(r,'pace')).sort((a,b) => a.cv-b.cv);
   const steady = tens[0];
-  const initial = comparable().find(r => r.synced && full(r).filter(l => Number.isFinite(l.cad)).length >= 2) || steady.r;
+  const initial = comparable().find(r => r.synced && full(r).filter(l => Number.isFinite(l.cad)).length >= 2) || steady?.r || comparable()[0];
   const choices = [...new Set([...records.map(p => p.dist), ...training.targets.filter(d => d > 22)])];
-  main.innerHTML = `<div class="panel"><div class="tools">
+  main.innerHTML = `<section class="panel" id="best-efforts"></section>
+    <div class="panel"><div class="tools">
       <h2>First vs last</h2>
       <select aria-label="Comparison metric" id="compare">
         <option value="pace">Pace</option><option value="hr">Heart rate</option>
         <option value="cad">Cadence</option><option value="power">Power</option>
       </select>
     </div>
-    <p class="note">${comparable().length} of ${runs.length} runs have comparable splits. Of ${tens.length} 10K runs with ten 1 km splits, <b>${label(steady.r)}</b> had the steadiest splits. Its second 5 km was ${Math.abs(Math.round(steady.change*steady.count))} seconds ${steady.change < 0 ? 'faster' : 'slower'} than its first.</p>
+    <p class="note">${comparable().length} of ${runs.length} runs have comparable splits. ${steady ? `Of ${tens.length} 10K runs with ten 1 km splits, <b>${label(steady.r)}</b> had the steadiest splits. Its second 5 km was ${Math.abs(Math.round(steady.change*steady.count))} seconds ${steady.change < 0 ? 'faster' : 'slower'} than its first.` : ''}</p>
     <div id="comparison"></div>
-    <details>
+    <details ${initial ? '' : 'hidden'}>
       <summary>Running form vs pace</summary>
       <div class="tools">
         <select id="form-run" aria-label="Run for form comparison">${comparable().map(r => option(r.id,label(r),initial.id)).join('')}</select>
@@ -336,7 +305,8 @@ function showAnalysis() {
     </section>`;
   document.getElementById('form-run').onchange = formPlot;
   document.getElementById('form-metric').onchange = formPlot;
-  formPlot();
+  if (initial) formPlot();
+  showEfforts();
   function update() {
     const t = predict(target);
     document.getElementById('estimate').textContent = clock(t)+' · '+clock(t/target)+'/km' +
@@ -354,7 +324,7 @@ function render() {
   const views = {log:showLog, splits:showSplits, analysis:showAnalysis, share:showRoutes};
   const alias = {session:'splits', lab:'analysis', models:'analysis'};
   const page = Object.hasOwn(views,name) ? name : Object.hasOwn(alias,name) ? alias[name] : 'log';
-  if (page === 'splits' && id) current = runs.find(r => r.id === id) || runs[0];
+  if (page === 'splits') current = id ? runs.find(r => r.id === id) : current || runs[0];
   for (const link of document.querySelectorAll('.primary-nav a')) {
     if (link.hash === '#' + page) {
       link.setAttribute('aria-current','page');
