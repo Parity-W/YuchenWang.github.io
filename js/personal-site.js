@@ -57,43 +57,6 @@
     document.getElementById('main').focus({ preventScroll: true });
   });
 
-  var revealObserver;
-  function revealAll() {
-    document.querySelectorAll('.reveal-pending').forEach(function (el) { el.classList.remove('reveal-pending'); });
-    if (revealObserver) revealObserver.disconnect();
-  }
-  if (!motionPreference.matches && 'IntersectionObserver' in window) {
-    revealObserver = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.remove('reveal-pending');
-          revealObserver.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.04 });
-    document.querySelectorAll('[data-reveal]').forEach(function (el) {
-      if (el.getBoundingClientRect().top > window.innerHeight) el.classList.add('reveal-pending');
-      revealObserver.observe(el);
-    });
-    document.addEventListener('focusin', function (event) {
-      var section = event.target.closest('[data-reveal]');
-      if (section) section.classList.remove('reveal-pending');
-    });
-    motionPreference.addEventListener('change', function (event) { if (event.matches) revealAll(); });
-    window.addEventListener('beforeprint', revealAll);
-  }
-
-  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && !motionPreference.matches) {
-    document.querySelectorAll('[data-spotlight]').forEach(function (card) {
-      card.addEventListener('pointermove', function (event) {
-        if (motionPreference.matches) return;
-        var box = card.getBoundingClientRect();
-        card.style.setProperty('--pointer-x', (event.clientX - box.left) + 'px');
-        card.style.setProperty('--pointer-y', (event.clientY - box.top) + 'px');
-      }, { passive: true });
-    });
-  }
-
   var imageDialog = document.getElementById('image-dialog');
   var image = document.getElementById('expanded-image');
   var imageCaption = document.getElementById('image-caption');

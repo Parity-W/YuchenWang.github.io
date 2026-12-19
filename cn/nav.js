@@ -1,10 +1,8 @@
 document.writeln("		<nav class=\"site-navigation\" aria-label=\"主要导航\">");
 document.writeln("    		<ul>");
 document.writeln("        		<li><a href=\"../cn/index.html\">主页</a></li>");
-document.writeln("        		<li><a href=\"doc.html\">学术</a></li>");
-document.writeln("        		<li><a href=\"scholar.html\">项目</a></li>");
-document.writeln("        		<li><a href=\"life.html\">爱好</a></li>");
-document.writeln("        		<li><a href=\"../run/index.html\">\u8dd1\u6b65</a></li>");
-document.writeln("        		<li><a href=\"share.html\">客栈</a></li>");
+document.writeln("        		<li><a href=\"scholar.html\">学术</a></li>");
+document.writeln("        		<li><a href=\"life.html\">生活</a></li>");
+document.writeln("        		<li><a href=\"share.html\">分享</a></li>");
 document.writeln("    		</ul>");
 document.writeln("		</nav>");
