@@ -1,8 +1,7 @@
 :root { --sky-height: clamp(310px, 34vw, 515px); }
 .site-header { padding-top: calc(var(--sky-height)*.36); }
-.mast, .tools { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
-.mast h1 { color: #0b261d; margin: 0; font-size: clamp(1.8rem, 3vw, 2.4rem); }
-.mast a { font-size: 1.1rem; }
+.tools { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.site-header h1 { color: #0b261d; margin: 0; font-size: clamp(1.8rem, 3vw, 2.4rem); }
 body[data-page] .primary-nav { margin-block: 1.65rem 2.4rem; }
 .site-header a[aria-current] { background: #f4f6df; }
 main { --section-gap: 0; font-size: 1.06rem; font-variant-numeric: tabular-nums; }

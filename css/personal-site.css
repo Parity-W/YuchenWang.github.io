@@ -126,7 +126,6 @@ main > section + section, main > div + div, main > div > section + section {
   margin-top: var(--section-gap, 3.5rem);
 }
 
-.profile { display: flow-root; }
 .profile-heading {
   display: flex;
   align-items: center;
@@ -156,10 +155,7 @@ main > section + section, main > div + div, main > div > section + section {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.education { display: flex; gap: .55rem; align-items: center; }
-.education img { display: block; border-radius: 50%; }
-.education a:first-child { flex: none; }
-.degree span { display: inline-block; max-width: 100%; }
+#education :is(time, a, span) { white-space: nowrap; }
 .document-list a, .friend-link { font-weight: bold; }
 .note, figcaption { font-size: 1rem; color: var(--muted); }
 figure { margin: 1.5rem auto 2.5rem; text-align: center; }
