@@ -1,0 +1,75 @@
+name: Garmin public runs
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '2-57/5 * * * *'
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/garmin.yml'
+      - 'tools/garmin_sync.py'
+      - 'tools/test_garmin_sync.py'
+
+permissions:
+  contents: write
+concurrency:
+  group: garmin-public-runs
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'Parity-W/YuchenWang.github.io' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check for authorization
+        id: config
+        env:
+          KEY: ${{ secrets.GARMIN_API_KEY }}
+        run: |
+          if [[ -n "$KEY" ]]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        if: steps.config.outputs.ready == 'true' || github.event_name != 'schedule'
+        with:
+          persist-credentials: false
+      - name: Verify parser and privacy rules
+        if: steps.config.outputs.ready == 'true' || github.event_name != 'schedule'
+        run: |
+          echo 'garmin-fit-sdk==21.223.0 --hash=sha256:b954fe9fd535aeed13097e0a6e1a719caadd8d897fd4b175e4f84b45869f9c71' > "$RUNNER_TEMP/sdk.txt"
+          python3 -m pip install --only-binary=:all: --require-hashes --no-deps -r "$RUNNER_TEMP/sdk.txt"
+          python3 -m unittest discover -s tools -p test_garmin_sync.py
+      - name: Load previous public data
+        if: steps.config.outputs.ready == 'true' || github.event_name != 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          mkdir "$RUNNER_TEMP/feed"
+          cd "$RUNNER_TEMP/feed"
+          git init -q -b run-data
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          refs=$(git ls-remote --heads origin refs/heads/run-data)
+          if [[ -n "$refs" ]]; then
+            git fetch --depth=1 origin refs/heads/run-data
+            git switch --detach FETCH_HEAD
+          else
+            echo '{"version":1,"updated":null,"activities":[]}' > garmin.json
+          fi
+      - name: Refresh only public running activities
+        if: steps.config.outputs.ready == 'true'
+        env:
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
+          GARMIN_INCLUDE_HEART_RATE: ${{ vars.GARMIN_INCLUDE_HEART_RATE }}
+        run: python3 tools/garmin_sync.py "$RUNNER_TEMP/feed/garmin.json"
+      - name: Publish only the filtered feed if it changed
+        if: steps.config.outputs.ready == 'true' || github.event_name != 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/feed"
+          git add -- garmin.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'Update public running data'
+            git push origin HEAD:refs/heads/run-data
+          fi
