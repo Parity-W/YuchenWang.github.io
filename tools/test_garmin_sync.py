@@ -7,11 +7,10 @@ import zipfile
 from garmin_fit_sdk import Encoder
 import garmin_sync as api
 
-NOW = "2026-12-19T00:00:00Z"
 
 
 def activity(**changes):
-    row = dict(activityId=12345, ownerDisplayName=api.OWNER, privacy={"typeKey":"public"},
+    row = dict(activityId=12345, ownerDisplayName=api.OWNER, privacy={"typeKey":"private"},
                activityType={"typeKey":"running"}, distance=2000, duration=503,
                averageHR=157, averageRunningCadenceInStepsPerMinute=170,
                startTimeLocal="2026-12-01 18:22:00", activityName="hidden note", startLatitude=22.3)
@@ -32,44 +31,55 @@ def sample():
 
 
 class TestGarmin(unittest.TestCase):
-    def test_fit_and_privacy(self):
-        output = api.build([activity()], {}, lambda _: api.extract_laps(sample()), NOW)
-        run = output["activities"][0]
-        self.assertEqual(run["date"], "2026-12-01")
-        self.assertEqual(run["summary"]["dist"], 2)
-        self.assertEqual(run["laps"][0]["cad"], 170)
-        self.assertEqual(run["laps"][0]["vo"], 9)
-        self.assertEqual(run["laps"][1]["cum"], 503)
-        for field in ("latitude", "position", "hidden note", "18:22", api.OWNER, '"hr"'):
-            self.assertNotIn(field, json.dumps(run).lower())
-        self.assertEqual(api.build([activity()], output, self.fail, "2026-12-20T00:00:00Z"), output)
+    def test_private_fit_is_stripped_to_exact_allowlist(self):
+        feed = api.build([activity()], {}, lambda _: api.extract_laps(sample()))
+        self.assertEqual(feed, {"version": 2, "activities": [
+            {"dist": 2, "pace": 251.5, "cad": 170, "laps": [
+                {"dist": 1, "pace": 251, "cad": 170},
+                {"dist": 1, "pace": 252, "cad": 170}]}]})
+        # Cadence already in steps per minute on the activity summary.
+        self.assertEqual(api.build([activity()], feed, self.fail), feed)
+        self.assertEqual(api.build([], feed, self.fail)["activities"], [])
 
-    def test_reconcile(self):
-        previous = api.build([activity()], {}, lambda _: [], NOW, True)
-        self.assertEqual(previous["activities"][0]["summary"]["hr"], 157)
-        for row in (activity(privacy=None), activity(privacy={"typeKey":"subscribers"}),
-                    activity(privacy={"typeKey":"private"}), activity(ownerDisplayName=None),
-                    activity(startTimeLocal="2026-10-30"), activity(activityType={"typeKey":"cycling"})):
-            self.assertEqual(api.build([row], previous, self.fail, NOW)["activities"], [])
+    def test_out_of_scope(self):
+        for row in (activity(startTimeLocal="2026-10-30"), activity(activityType={"typeKey":"cycling"})):
+            self.assertEqual(api.build([row], {}, self.fail)["activities"], [])
+        for owner in ("different account", None):
+            with self.assertRaises(api.SyncError):
+                api.build([activity(ownerDisplayName=owner)], {}, self.fail)
+
+    def test_no_reuse_of_legacy_data(self):
+        old = {"version": 1, "updated": "2026-12-03", "activities": [
+            {"id":"gc_12345", "date":"2026-12-01", "summary":{"hr":155}, "laps":[]}]}
+        for permission in ("private", "subscribers", "public"):
+            new = api.build([activity(privacy={"typeKey":permission})], old, lambda _: [])
+            self.assertEqual(new["activities"], [{"dist":2, "pace":251.5, "cad":170, "laps":[]}])
+            self.assertEqual(set(new), {"version","activities"})
+
+    def test_rejects_unknown_fields_in_cache_and_laps(self):
+        for extra in ({"startTime":"18:22"}, {"hr":150}, {"lat":22.3}, {"power":300},
+                      {"cad":"private"}, {"id":12345}, {"dist":float("nan")}):
+            with self.assertRaises(api.SyncError):
+                api.validate({"version":2,"activities":[{"dist":2,"pace":251.5,"laps":[],**extra}]})
+            unsafe = [{"dist":2,"pace":251.5,**extra}]
+            with self.assertRaises(api.SyncError):
+                api.validate({"version":2,"activities":[{"dist":2,"pace":251.5,"laps":unsafe}]})
         with self.assertRaises(api.SyncError):
-            api.build([activity(ownerDisplayName="someone else")], {}, self.fail, NOW)
-
-    def test_empty_reasons_are_fixed_and_distinct(self):
-        cases = [[], [activity(privacy=None)], [activity(privacy={"typeKey":"private"})],
-                 [activity(ownerDisplayName=None)], [activity(activityType={"typeKey":"cycling"})],
-                 [activity(duration=0)]]
-        messages = {api.empty_reason(rows) for rows in cases}
-        self.assertEqual(len(messages), len(cases))
-        for message in messages:
-            for private in ("hidden note", "12345", "18:22", api.OWNER):
-                self.assertNotIn(private, message)
+            api.build([activity()], {}, lambda _: [{"dist":2,"pace":251.5,"gps":[] }])
 
     def test_summary_and_retry(self):
-        result = api.build([activity()], {}, lambda _: [], NOW)
-        self.assertEqual(result["activities"][0]["laps"], [])
-        self.assertEqual(api.build([activity()], result, self.fail, NOW), result)
-        recovery = api.build([activity()], result, lambda _: api.extract_laps(sample()), "2026-12-20T00:00:00Z")
-        self.assertEqual(len(recovery["activities"][0]["laps"]), 2)
+        before = api.build([activity()], {}, lambda _: [])
+        self.assertEqual(before["activities"][0]["laps"], [])
+        self.assertEqual(api.build([activity()], before, self.fail), before)
+        improved = api.build([activity()], before, lambda _: api.extract_laps(sample()), retry=True)
+        self.assertEqual(len(improved["activities"][0]["laps"]), 2)
+
+    def test_same_totals_are_not_same_run(self):
+        rows = [activity(activityId=1),activity(activityId=2)]
+        rebuilt = api.build(rows, {}, lambda i: [{"dist":2,"pace":251.5,"cad":170+int(i)}])
+        self.assertEqual([r["laps"][0]["cad"] for r in rebuilt["activities"]],[171,172])
+        with self.assertRaises(api.SyncError):
+            api.build([rows[0], rows[0]], {}, lambda _: [])
 
     def test_pagination_and_token(self):
         first = [activity(activityId=i) for i in range(99)]

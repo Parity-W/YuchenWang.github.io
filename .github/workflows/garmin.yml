@@ -1,4 +1,4 @@
-name: Garmin public runs
+name: Garmin running metrics
 
 on:
   workflow_dispatch:
@@ -54,13 +54,12 @@ jobs:
             git fetch --depth=1 origin refs/heads/run-data
             git switch --detach FETCH_HEAD
           else
-            echo '{"version":1,"updated":null,"activities":[]}' > garmin.json
+            echo '{"version":2,"activities":[]}' > garmin.json
           fi
-      - name: Refresh only public running activities
+      - name: Prepare distance, pace, cadence and splits
         if: steps.config.outputs.ready == 'true'
         env:
           GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
-          GARMIN_INCLUDE_HEART_RATE: ${{ vars.GARMIN_INCLUDE_HEART_RATE }}
         run: python3 tools/garmin_sync.py "$RUNNER_TEMP/feed/garmin.json"
       - name: Publish only the filtered feed if it changed
         if: steps.config.outputs.ready == 'true' || github.event_name != 'schedule'
@@ -70,6 +69,6 @@ jobs:
           cd "$RUNNER_TEMP/feed"
           git add -- garmin.json
           if ! git diff --cached --quiet; then
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'Update public running data'
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'Update running metrics'
             git push origin HEAD:refs/heads/run-data
           fi

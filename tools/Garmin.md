@@ -4,22 +4,20 @@
 
 1. Sign in to the [Garmin Personal API key page](https://connect.garmin.com/app/settings/personalApiToken) with the account linked in Run Atlas. Create a key and choose its expiry.
 2. In [repository secrets](https://github.com/Parity-W/YuchenWang.github.io/settings/secrets/actions/new), save the value as `GARMIN_API_KEY`. Never paste it into a file, issue, chat, or workflow input.
-3. Open [Garmin public runs](https://github.com/Parity-W/YuchenWang.github.io/actions/workflows/garmin.yml) and choose **Run workflow** on **master** for an immediate check. Otherwise the next scheduled run will pick it up. A skipped refresh step means no key was available.
-4. Check [Log](https://parity-w.github.io/YuchenWang.github.io/run/index.html#log) → **Data & dates** for the most recent data change. A run with no changes makes no commit. To rotate a key, update the existing secret. Revoke it in Garmin Connect to stop access.
+3. Open [Garmin running metrics](https://github.com/Parity-W/YuchenWang.github.io/actions/workflows/garmin.yml) and choose **Run workflow** on **master** for an immediate check. Otherwise the next scheduled run will pick it up. A skipped refresh step means no key was available.
+4. Check [Log](https://parity-w.github.io/YuchenWang.github.io/run/index.html#log) → **Data & dates** for the counts of synced runs and available splits. A run with no changes makes no commit. To rotate a key, update the existing secret. Revoke it in Garmin Connect to stop access.
 
 ## What becomes public
 
-The public `run-data` branch contains a filtered JSON file with activity IDs, local dates, distances, times, and supported split and running metrics. Public Git history can retain earlier versions even after a run becomes private. Do not enable sync unless you are comfortable sharing these values.
+The importer reads running activities from the configured Garmin account, **including private runs**. It leaves each activity’s Garmin visibility unchanged. From 31 October 2026 onward, it publishes only distance (km), pace (seconds/km) and available cadence (steps/minute) for the run and each recorded split. The page assigns numbers in order, so adding an older run or deleting a run can change its number. The split CSV contains only the split number and these same metrics.
 
-Only running activities marked public by Garmin for the configured profile from 31 October 2026 onward are eligible. The original 12 activities and recorded bests are a separate export through 30 October 2026. The original export has no reliable dates for individual runs. The cutoff avoids importing those runs a second time.
-
-The importer omits GPS, exact start times, free text, device IDs and raw FIT files. Heart rate on new runs is off by default. To opt into publishing it, create a repository **variable** named `GARMIN_INCLUDE_HEART_RATE` with value `true`. The archived export is unchanged.
+The `run-data` branch is public. The numeric feed contains no dates, departure times, locations, activity IDs, names, heart rate or power. Raw FIT files and authorization tokens stay in memory during the job. Git history retains earlier versions and commit times. Publication time and ordering can give clues about when an upload happened. The original training export of 12 runs and personal bests through 30 October 2026 stays separate to avoid duplicates.
 
 ## Update behavior
 
-- GitHub schedules a check every five minutes. Runs can queue or be delayed. The visible page checks the public feed each minute. This is post-upload sync, not live tracking.
-- Each check reconciles public activity summaries and fetches up to eight missing FIT files. Extra files are picked up on later checks. Activities without usable files still appear in the log. Failed or missing files are retried on a later day.
-- The comparison uses equal-length splits only. Missing fields are omitted or shown as a dash. Recorded bests stay separate from GPS totals.
-- An invalid key, API rate limit or failed request stops publication and leaves the previous file intact. Check the Actions run if the page is stale. On a public repository GitHub may disable schedules after a period of inactivity. Use **Enable workflow** if needed.
+- GitHub schedules a check every five minutes. Runs can queue or be delayed. A visible page checks the public file every minute and again on returning to the tab.
+- Every check reconciles activity summaries, including deletions. It downloads at most 16 missing FIT files per pass. If a file has no usable laps or the splits disagree with the summary, only the run summary appears. A manual run or the daily retry window (00 UTC) retries missing splits.
+- The analysis compares equal-length splits. It excludes any short final lap and skips runs without two comparable splits. Personal bests come from the original export.
+- An invalid key, rate limit, unverified account or invalid feed stops publication and preserves the previous file. Check the Actions run if the page is stale. If GitHub disables scheduling due to inactivity, choose **Enable workflow**.
 
 [Garmin Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-api/) · [API reference](https://developer.garmin.com/gc-developer-program/personal/swagger-docs/) · [GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
