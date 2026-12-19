@@ -54,6 +54,16 @@ class TestGarmin(unittest.TestCase):
         with self.assertRaises(api.SyncError):
             api.build([activity(ownerDisplayName="someone else")], {}, self.fail, NOW)
 
+    def test_empty_reasons_are_fixed_and_distinct(self):
+        cases = [[], [activity(privacy=None)], [activity(privacy={"typeKey":"private"})],
+                 [activity(ownerDisplayName=None)], [activity(activityType={"typeKey":"cycling"})],
+                 [activity(duration=0)]]
+        messages = {api.empty_reason(rows) for rows in cases}
+        self.assertEqual(len(messages), len(cases))
+        for message in messages:
+            for private in ("hidden note", "12345", "18:22", api.OWNER):
+                self.assertNotIn(private, message)
+
     def test_summary_and_retry(self):
         result = api.build([activity()], {}, lambda _: [], NOW)
         self.assertEqual(result["activities"][0]["laps"], [])

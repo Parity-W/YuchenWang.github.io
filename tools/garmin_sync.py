@@ -15,6 +15,9 @@ from pathlib import Path
 BASE = "https://personal.connectapi.garmin.com"
 OWNER = "683bf147-a2ac-4b39-a819-261ced008c27"
 START = "2026-10-31"  # First day after the bundled training snapshot.
+RUN_TYPES = {"running", "trail_running", "treadmill_running", "track_running",
+             "indoor_running", "ultra_run", "virtual_run", "street_running",
+             "obstacle_run", "ultra_running"}
 MAX_BYTES = 24 * 1024 * 1024
 
 
@@ -153,9 +156,7 @@ def build(rows, previous, fetch_laps, now, include_hr=False):
         if privacy != "public" or not owner:
             continue
         activity_type = (row.get("activityType") or {}).get("typeKey", "")
-        if activity_type not in {"running", "trail_running", "treadmill_running", "track_running",
-                                 "indoor_running", "ultra_run", "virtual_run", "street_running",
-                                 "obstacle_run", "ultra_running"}:
+        if activity_type not in RUN_TYPES:
             continue
         date = dt.date.fromisoformat(row["startTimeLocal"][:10]).isoformat()
         duration, meters = number(row.get("duration")), number(row.get("distance"))
@@ -196,6 +197,22 @@ def build(rows, previous, fetch_laps, now, include_hr=False):
     return dict(version=1, updated=now, activities=activities)
 
 
+def empty_reason(rows):
+    # CI logs are public. Only emit fixed messages, never Garmin values or private counts.
+    if not rows:
+        return "No running results in the configured date window."
+    public = [r for r in rows if (r.get("privacy") or {}).get("typeKey") == "public"]
+    if not public:
+        if not any((r.get("privacy") or {}).get("typeKey") for r in rows):
+            return "API visibility metadata unavailable. Publication blocked."
+        return "No explicitly public runs matched the visibility filter."
+    if not any(r.get("ownerDisplayName") for r in public):
+        return "Missing public run owner metadata. Publication blocked."
+    if not any((r.get("activityType") or {}).get("typeKey") in RUN_TYPES for r in public):
+        return "No supported running type among public results."
+    return "Public results did not meet the date, duration or distance checks."
+
+
 def main():
     feed = Path(sys.argv[1])
     previous = json.loads(feed.read_text("utf8"))
@@ -205,8 +222,11 @@ def main():
         return
     auth = authorize(key)
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    result = build(search(auth), previous, lambda uid: download(uid, auth), now,
+    rows = list(search(auth))
+    result = build(rows, previous, lambda uid: download(uid, auth), now,
                    os.environ.get("GARMIN_INCLUDE_HEART_RATE") == "true")
+    if not result["activities"]:
+        print(empty_reason(rows))
     if result != previous:
         feed.write_text(json.dumps(result, separators=(",", ":"), allow_nan=False)+"\n", "utf8")
         print("Public running data updated.")
