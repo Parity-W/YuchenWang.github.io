@@ -228,8 +228,8 @@ dialog::backdrop { background: #101d19bd; }
 .image-dialog { max-height: 94vh; max-height: 94dvh; padding: 1rem; }
 .image-dialog-header { margin-bottom: .75rem; font-size: 1rem; }
 #expanded-image { display: block; margin: auto; max-height: 75vh; max-height: 75dvh; object-fit: contain; }
-#cv-password-dialog { width: 25rem; padding: 1.5rem; }
-#cv-password-input {
+#cv-password-dialog, #habit-password-dialog { width: 25rem; padding: 1.5rem; }
+#cv-password-input, #habit-password-input {
   background: var(--bg);
   width: 100%;
   min-height: 44px;
@@ -237,7 +237,7 @@ dialog::backdrop { background: #101d19bd; }
   border-radius: 6px;
   padding: .5rem;
 }
-#cv-password-error { min-height: 1.5em; margin: .5rem 0 1rem; font-size: 1rem; color: #9e2814; }
+#cv-password-error, #habit-password-error { min-height: 1.5em; margin: .5rem 0 1rem; font-size: 1rem; color: #9e2814; }
 .cv-password-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; }
 .cv-password-actions button {
   min-height: 44px;

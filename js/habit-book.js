@@ -89,18 +89,12 @@
   gate.className = 'habit-password-dialog';
   gate.setAttribute('aria-labelledby', 'habit-password-title');
   gate.innerHTML = `
-    <div class="habit-tree-scene" aria-hidden="true">
-      <span class="habit-tree-halo"></span><span class="habit-tree-leaf leaf-one"></span>
-      <span class="habit-tree-leaf leaf-two"></span><span class="habit-tree-trunk"><span class="habit-tree-hole"></span></span>
-    </div>
-    <p class="habit-gate-kicker">${text.corner}</p>
-    <h2 id="habit-password-title">${text.title}</h2>
     <form id="habit-password-form" novalidate>
-      <label for="habit-password-input">${text.password}</label>
+      <h2 id="habit-password-title"><label for="habit-password-input"><span class="habit-sr-only">${text.title} · </span>Password:</label></h2>
       <input id="habit-password-input" name="habit-date" type="password" inputmode="numeric" autocomplete="off" enterkeyhint="go" maxlength="8" aria-describedby="habit-password-hint habit-password-error" required>
-      <p id="habit-password-hint">${text.hint}</p>
+      <p id="habit-password-hint" class="habit-sr-only">${text.hint}</p>
       <p id="habit-password-error" role="alert" aria-live="polite"></p>
-      <div class="habit-gate-actions"><button id="habit-password-cancel" type="button">${text.cancel}</button><button class="habit-primary" type="submit">${text.enter}</button></div>
+      <div class="cv-password-actions"><button id="habit-password-cancel" class="secondary" type="button">${text.cancel}</button><button class="habit-primary" type="submit">${text.enter}</button></div>
     </form>`;
 
   const book = document.createElement('dialog');
