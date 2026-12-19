@@ -283,6 +283,10 @@
     }
     lastNameTap = { x: event.clientX, y: event.clientY, time: event.timeStamp };
   });
+  // Keep the opening tap from also clicking a control in the dialog.
+  trigger.addEventListener('touchend', event => {
+    if (gate.open && event.cancelable) event.preventDefault();
+  }, { passive: false });
   gate.querySelector('#habit-password-cancel').addEventListener('click', () => gate.close());
   gate.addEventListener('close', () => {
     clearTimeout(introTimer);

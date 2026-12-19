@@ -1,31 +1,7 @@
 (function () {
   'use strict';
   var root = document.documentElement;
-  var english = root.lang === 'en';
-  var themeButton = document.getElementById('theme-toggle');
-  var colorPreference = window.matchMedia('(prefers-color-scheme: dark)');
   var motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var savedTheme = null;
-  try { savedTheme = localStorage.getItem('yuchen-theme'); } catch (_) {}
-
-  function applyTheme(theme) {
-    root.dataset.theme = theme;
-    if (!themeButton) return;
-    var label = theme === 'dark'
-      ? (english ? 'Switch to light theme' : '切换浅色主题')
-      : (english ? 'Switch to dark theme' : '切换深色主题');
-    themeButton.setAttribute('aria-label', label);
-    themeButton.title = label;
-  }
-  applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (colorPreference.matches ? 'dark' : 'light'));
-  if (themeButton) themeButton.addEventListener('click', function () {
-    savedTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    applyTheme(savedTheme);
-    try { localStorage.setItem('yuchen-theme', savedTheme); } catch (_) {}
-  });
-  colorPreference.addEventListener('change', function (event) {
-    if (!savedTheme) applyTheme(event.matches ? 'dark' : 'light');
-  });
 
   function syncLanguageAnchors() {
     document.querySelectorAll('.language-switch a').forEach(function (anchor) {

@@ -79,6 +79,11 @@
     lastTap = { x: event.clientX, y: event.clientY, time: event.timeStamp };
   });
 
+  // WebKit can send the tap's synthetic click to the newly opened dialog.
+  trigger.addEventListener('touchend', function (event) {
+    if (dialog.open && event.cancelable) event.preventDefault();
+  }, { passive: false });
+
   cancel.addEventListener('click', function () {
     dialog.close();
   });

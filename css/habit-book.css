@@ -70,7 +70,6 @@ html.habit-book-open { overflow: hidden; }
 #habit-password-input[aria-invalid="true"] { border-color: #ae5545; }
 #habit-password-hint { margin: 6px 0 0; color: var(--muted, #716956); font-size: 11px; letter-spacing: .13em; }
 #habit-password-error { min-height: 1.55em; margin: 7px 0 14px; color: #a34532; font-size: 13px; line-height: 1.55; }
-[data-theme="dark"] #habit-password-error { color: #ffb4a3; }
 .habit-gate-actions { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
 .habit-gate-actions button { min-height: 46px; padding: 8px 10px; border: 1px solid var(--line, #d7cbb2); border-radius: 10px; background: var(--surface, #fffcf4); color: var(--ink, #332e24); font-size: 13px; }
 .habit-gate-actions .habit-primary { border-color: var(--ink, #332e24); background: var(--ink, #332e24); color: var(--surface, #fffcf4); }
