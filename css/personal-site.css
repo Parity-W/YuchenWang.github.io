@@ -155,17 +155,6 @@ section > section, article { margin-top: 2.5rem; }
 }
 .education { display: flex; gap: 1rem; align-items: center; }
 .education img { border-radius: 50%; }
-.project-list {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.5rem;
-  padding: 0;
-  list-style: none;
-}
-.project-list li { display: flex; flex-direction: column; margin: 0; }
-.project-list p { margin: .5em 0 1em; }
-.project-list a:last-child { margin-top: auto; }
-.project-list img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: contain; }
 .section-nav { line-height: 1.85; }
 .section-nav a { display: inline-block; max-width: 100%; }
 .document-list a, .friend-link { font-weight: bold; }
@@ -275,8 +264,6 @@ dialog::backdrop { background: #101d19bd; }
   .language-switch { padding-right: 0; }
   .profile-heading h1 { font-size: 1.75rem; }
   .profile-heading svg { width: 1.7rem; height: 1.7rem; }
-  .project-list { grid-template-columns: 1fr; }
-  .project-list img { width: min(100%, 24rem); }
   ul { padding-left: 1.5em; }
   main > section:not(:first-child) { margin-top: 2.5rem; }
   .back-top { position: static; margin: 1.5rem 0 0 auto; }
