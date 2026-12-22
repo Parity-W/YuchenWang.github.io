@@ -28,6 +28,11 @@ class TestGeo(unittest.TestCase):
         self.assertFalse(public(None))
         self.assertTrue(public({"privacy": {"typeKey": "public"}}))
 
+    def test_conflicting_numeric_visibility_never_opens_a_run(self):
+        for flag in (False, True, "1", 2, 3, 4, None):
+            self.assertFalse(public({"privacy":{"typeKey":"public", "typeId":flag}}))
+        self.assertTrue(public({"privacy":{"typeKey":"public", "typeId":1}}))
+
     def test_city_only(self):
         allowed = {"privacy": {"typeKey": "public"}, "activityName": "London"}
         for raw, label in [("九龍, 香港", "Hong Kong"), ("广州市", "Guangzhou"),

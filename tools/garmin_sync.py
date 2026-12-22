@@ -274,6 +274,20 @@ def build(rows, previous, fetch_laps, retry=False, fetch_public=None):
     return feed
 
 
+def visibility_coverage(rows):
+    """Report only totals. Never log individual responses or privacy labels."""
+    counts = {"public": 0, "restricted": 0, "unknown": 0}
+    for row in rows:
+        rule = row.get("privacy")
+        if geo.public(row):
+            counts["public"] += 1
+        elif isinstance(rule, dict) and rule.get("typeKey") in ("private", "subscribers", "groups"):
+            counts["restricted"] += 1
+        else:
+            counts["unknown"] += 1
+    return counts
+
+
 def main():
     feed = Path(sys.argv[1])
     previous = json.loads(feed.read_text("utf8"))
@@ -284,8 +298,11 @@ def main():
     auth = authorize(key)
     now = dt.datetime.now(dt.timezone.utc)
     retry = os.environ.get("GITHUB_EVENT_NAME") != "schedule" or now.hour == 0
-    result = build(search(auth), previous, lambda uid: download(uid, auth)[0], retry=retry,
+    rows = list(search(auth))
+    result = build(rows, previous, lambda uid: download(uid, auth)[0], retry=retry,
                    fetch_public=lambda uid: download(uid, auth, include_route=True))
+    counts = visibility_coverage(rows)
+    print("Garmin visibility: {public} public, {restricted} restricted, {unknown} unknown.".format(**counts))
     if result != previous:
         feed.write_text(json.dumps(result, separators=(",", ":"), allow_nan=False)+"\n", "utf8")
         print("Running metrics updated.")

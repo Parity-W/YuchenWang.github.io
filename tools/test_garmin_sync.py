@@ -107,6 +107,11 @@ class TestGarmin(unittest.TestCase):
         with self.assertRaises(api.SyncError):
             api.validate({**first, "activities":[{**old["activities"][0],"city":"Hong Kong"}]})
 
+    def test_visibility_coverage(self):
+        rules = [{"typeKey": key} for key in ("public", "private", "groups", "subscribers", "other")]
+        result = api.visibility_coverage([activity(privacy=rule) for rule in rules + [None, {}]])
+        self.assertEqual(result, {"public": 1, "restricted": 3, "unknown": 3})
+
     def test_summary_and_retry(self):
         before = api.build([activity()], {}, lambda _: [])
         self.assertEqual(before["activities"][0]["laps"], [])

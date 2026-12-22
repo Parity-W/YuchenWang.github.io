@@ -26,7 +26,9 @@ _NAMES.update({
 
 def public(row):
     rule = row.get("privacy") if isinstance(row, dict) else None
-    return isinstance(rule, dict) and rule.get("typeKey") == "public"
+    # Reject contradictory rule IDs even when the text claims public access.
+    return (isinstance(rule, dict) and rule.get("typeKey") == "public"
+            and ("typeId" not in rule or type(rule["typeId"]) is int and rule["typeId"] == 1))
 
 
 def city(row):
