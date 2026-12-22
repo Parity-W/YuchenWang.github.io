@@ -21,7 +21,7 @@ function showEfforts() {
     ${rows.length ? `<table class="rankings">
       <thead><tr><th>Run</th><th>Laps</th><th>Time</th><th>Pace /km</th><th>Gap</th></tr></thead>
       <tbody>${rows.map(({run,start,end,time},i) => `<tr ${i >= 3 ? 'hidden' : ''}>
-        <th scope="row"><a href="#splits/${run.id}/${start}-${end}">${label(run)} ↗</a></th>
+        <th scope="row"><a href="#data/${run.id}/${start}-${end}">${activityTitle(run)} <span class="jump" aria-hidden="true">↗</span></a></th>
         <td>${start === end ? start : start+'–'+end}</td><td>${clock(time)}</td>
         <td>${clock(time/effortDistance)}</td><td>${i ? '+'+clock(time-rows[0].time) : '—'}</td>
       </tr>`).join('')}</tbody></table>` : `<p>No qualifying ${effortDistance} km efforts in this selection.</p>`}
@@ -82,7 +82,7 @@ function showBenchmark(run) {
           <option value="average">This run · average pace</option>
           <option value="target">Target pace</option>
           ${peers.length ? `<optgroup label="Matching first laps">${peers.map(r =>
-            option(r.id,label(r)+' · '+r.summary.dist.toFixed(2)+' km')).join('')}</optgroup>` : ''}
+            option(r.id,runOption(r))).join('')}</optgroup>` : ''}
         </select>
         <label id="goal-field" hidden><input aria-label="Target pace, minutes and seconds per kilometre" id="goal-pace" type="text" maxlength="5" placeholder="5:00"> /km</label>
       </div>
@@ -122,7 +122,7 @@ function showBenchmark(run) {
         </button>`).join('')}
       </div>
       <div class="gap-scale"><span>Lap 1</span><span>Ahead ↑ &nbsp; Behind ↓</span><span>${points.length > 1 ? 'Lap '+points.length : ''}</span></div>
-      ${peer ? `<p class="note">Compared through ${points.length} matching laps from the start. <a href="#splits/${peer.id}">View ${label(peer)} →</a></p>` : ''}`;
+      ${peer ? `<p class="note">Compared through ${points.length} matching laps from the start. <a href="#data/${peer.id}">View ${label(peer)} →</a></p>` : ''}`;
     const output = chart.querySelector('output');
     for (const [i,button] of chart.querySelectorAll('button').entries()) {
       button.onfocus = button.onpointerenter = () => { output.textContent = caption(points[i]); };

@@ -52,7 +52,10 @@ class TestGarmin(unittest.TestCase):
             {"id":"gc_12345", "date":"2026-12-01", "summary":{"hr":155}, "laps":[]}]}
         for permission in ("private", "subscribers", "public"):
             new = api.build([activity(privacy={"typeKey":permission})], old, lambda _: [])
-            self.assertEqual(new["activities"], [{"dist":2, "pace":251.5, "cad":170, "laps":[]}])
+            expected = {"dist":2, "pace":251.5, "cad":170, "laps":[]}
+            if permission == "public":
+                expected["date"] = "2026-12-01"
+            self.assertEqual(new["activities"], [expected])
             self.assertEqual(set(new), {"version","revision","activities"})
 
     def test_rejects_unknown_fields_in_cache_and_laps(self):
@@ -65,6 +68,44 @@ class TestGarmin(unittest.TestCase):
                 api.validate({"version":2,"activities":[{"dist":2,"pace":251.5,"laps":unsafe}]})
         with self.assertRaises(api.SyncError):
             api.build([activity()], {}, lambda _: [{"dist":2,"pace":251.5,"gps":[] }])
+
+    def test_only_public_dates_and_generalized_routes(self):
+        route = [[[114150, 22320], [114151, 22319]]]
+        row = activity(privacy={"typeKey": "public"}, startLatitude=22.319, startLongitude=114.169)
+        def fetch(_):
+            return api.extract_laps(sample()), route
+        feed = api.build([row], {}, self.fail, fetch_public=fetch)
+        self.assertEqual(feed["version"], 3)
+        result = feed["activities"][0]
+        self.assertEqual((result["date"], result["city"]), ("2026-12-01", "Hong Kong"))
+        self.assertEqual(result["route"], route)
+        self.assertNotIn("18:22", json.dumps(feed))
+        self.assertNotIn("hidden note", json.dumps(feed))
+        self.assertEqual(api.build([row], feed, self.fail, fetch_public=self.fail), feed)
+        for privacy in ({"typeKey":"private"}, {"typeKey":"groups"}, {"typeKey":"subscribers"}, {}, None):
+            hidden = api.build([{**row, "privacy":privacy}], feed, self.fail, fetch_public=self.fail)
+            self.assertEqual(set(hidden["activities"][0]), {"dist","pace","cad","laps"})
+            self.assertEqual(hidden["revision"], feed["revision"]+1)
+        for extra in ({"date":"2026-12-32"}, {"date":"2026-12-01 12:00"}, {"city":"My address"},
+                      {"route":[[[114.1,22.2],[114.2,22.5]]]}, {"lat":22.31}):
+            with self.assertRaises(api.SyncError):
+                api.validate({**feed, "activities":[{**result, **extra}]})
+
+    def test_geo_migration_retains_old_laps_and_skips_undated_entries(self):
+        rows = [activity(activityId=i+1, duration=503+i) for i in range(2)]
+        old = api.build(rows, {}, lambda uid: api.extract_laps(sample()))
+        public = [{**r, "privacy":{"typeKey":"public"}} for r in rows]
+        with patch.object(api, "MAX_FILES", 1):
+            first = api.build(public, old, self.fail, fetch_public=lambda _: ([], []))
+            self.assertTrue(all(row["laps"] for row in first["activities"]))
+            self.assertEqual(sum("route" in row for row in first["activities"]), 1)
+            second = api.build(public, first, self.fail, fetch_public=lambda _: ([], []))
+            self.assertEqual(sum("route" in row for row in second["activities"]), 2)
+            self.assertEqual(api.build(public, second, self.fail, fetch_public=self.fail), second)
+        with self.assertRaises(api.SyncError):
+            api.validate({**old, "activities":[{**old["activities"][0],"date":"2026-12-01"}]})
+        with self.assertRaises(api.SyncError):
+            api.validate({**first, "activities":[{**old["activities"][0],"city":"Hong Kong"}]})
 
     def test_summary_and_retry(self):
         before = api.build([activity()], {}, lambda _: [])

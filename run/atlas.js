@@ -43,9 +43,14 @@ function stats(items) {
   return '<dl class="stats">' + items.map(([label, value]) =>
     `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('') + '</dl>';
 }
-function label(run) {
-  if (run.synced) return 'Run ' + pad(run.number);
-  return run.group + ' · ' + (training.activities.filter(r => r.group === run.group).indexOf(run) + 1);
+// Reuse date and place labels without repeating a fallback distance in run pickers.
+function runOption(r) {
+  const title = label(r), distance = r.summary.dist.toFixed(2)+' km';
+  return title.includes(distance) ? title : title+' · '+distance;
+}
+function activityTitle(r) {
+  const [first,...rest] = label(r).split(' · ');
+  return rest.length ? `${first}<span class="activity-divider"> · </span><span class="activity-place">${rest.join(' · ')}</span>` : first;
 }
 
 const pace = lap => lap.time / lap.dist;
@@ -101,10 +106,9 @@ function reading(l, m) {
 }
 function showSplits() {
   if (!current) {
-    main.innerHTML = `<section class="panel"><h2>Run unavailable</h2>
+    main.innerHTML = `<section class="panel"><h2>${awaitingFeed ? 'Loading activity…' : 'Run unavailable'}</h2>
       <p id="sync-state" role="status">${syncStatus}</p>
-      <p>This run is missing from the loaded data. Garmin run numbers can change after a sync.</p>
-      <a href="#log">Return to training log →</a></section>`;
+      <a class="data-back" href="#data">← Back to Data</a></section>`;
     return;
   }
   const r = current, s = r.summary;
@@ -132,11 +136,18 @@ function showSplits() {
   const difference = r.synced && Math.abs(km-s.dist) > .01
     ? `Recorded laps total ${km.toFixed(2)} km. Garmin’s activity total is ${s.dist.toFixed(2)} km.
        ${distanceMismatch(r) ? 'The difference exceeds 5%, so this run is excluded from split comparisons.' : ''}` : '';
-  main.innerHTML = `${summary(s.dist,s.time,r.synced ? ['Splits',r.laps.length] : ['Time',clock(s.time)],
+  main.innerHTML = `<div class="activity-heading">
+      <div class="activity-actions">
+        <a class="data-back" href="#data">← Back to Data</a>
+        ${r.route?.length ? `<a class="route-link" href="#home/${r.id}">View route →</a>` : ''}
+      </div>
+      <h1>${label(r)}</h1>
+    </div>
+    ${summary(s.dist,s.time,r.synced ? ['Splits',r.laps.length] : ['Time',clock(s.time)],
     [r.synced ? ['Best full split',best] : ['Avg HR',measureRun(r,'hr')+' bpm'],['Cadence',measureRun(r,'cad') === '—' ? '—' : measureRun(r,'cad')+' spm']])}
     <div class="panel">
       <div class="tools">
-        <select aria-label="Run" id="run">${runs.map(a => option(a.id,label(a)+' · '+a.summary.dist.toFixed(2)+' km',r.id)).join('')}</select>
+        <select aria-label="Run" id="run">${runs.map(a => option(a.id,runOption(a),r.id)).join('')}</select>
         ${rows ? `<select aria-label="Split metric" id="metric">${metrics.map(x => option(x.key,x.name+' ('+x.unit+')',metric)).join('')}</select>` : ''}
       </div>
       <section id="benchmark" aria-label="Pacing context"></section>
@@ -151,7 +162,7 @@ function showSplits() {
       <p class="note" id="source" role="status">${r.source}${r.synced ? '' : ' · Dates stay in this browser.'}</p>
     </div>`;
   showBenchmark(r);
-  document.getElementById('run').onchange = e => location.hash = 'splits/' + e.target.value;
+  document.getElementById('run').onchange = e => location.hash = 'data/' + e.target.value;
   if (!r.laps.length) return;
   document.getElementById('metric').onchange = e => {
     metric = e.target.value;
@@ -161,6 +172,9 @@ function showSplits() {
   if (!r.synced) document.getElementById('date').oninput = e => {
     if (e.target.value) dates[r.id] = e.target.value;
     else delete dates[r.id];
+    document.querySelector('.activity-heading h1').textContent = label(r);
+    document.getElementById('run').selectedOptions[0].textContent = runOption(r);
+    document.title = label(r)+' · Data · Run Atlas';
     try { localStorage.setItem(dateKey,JSON.stringify(dates)); }
     catch { document.getElementById('source').textContent = 'Storage unavailable. This date will last only until reload.'; }
   };
@@ -200,7 +214,7 @@ function pacing(key) {
   document.getElementById('comparison').innerHTML = `<table>
     <thead><tr><th>Run</th><th>Blocks</th><th>Δ ${unit}</th><th>Pace CV</th></tr></thead>
     <tbody>${rows.map(({r,count,change,cv},i) => `<tr ${i >= 8 ? 'hidden' : ''}>
-      <th scope="row"><a href="#splits/${r.id}">${label(r)}</a></th>
+      <th scope="row"><a href="#data/${r.id}">${activityTitle(r)}</a></th>
       <td>2 × ${+(count*r.laps[0].dist).toFixed(2)} km</td>
       <td>${Number.isFinite(change) ? `<div class="delta"><span><i style="width:${50*Math.abs(change)/range}%;${change < 0 ? 'right:50%' : 'left:50%'}"></i></span>${signed(change,1)}</div>` : '—'}</td>
       <td>${cv.toFixed(1)}%</td></tr>`).join('')}</tbody></table>
@@ -279,7 +293,7 @@ function showAnalysis() {
     <details ${initial ? '' : 'hidden'}>
       <summary>Running form vs pace</summary>
       <div class="tools">
-        <select id="form-run" aria-label="Run for form comparison">${comparable().map(r => option(r.id,label(r),initial.id)).join('')}</select>
+        <select id="form-run" aria-label="Run for form comparison">${comparable().map(r => option(r.id,runOption(r),initial.id)).join('')}</select>
         <select id="form-metric" aria-label="Form metric">${training.metrics.filter(m => ['cad','stride','gct','vr','power','hr'].includes(m.key))
           .map(m => option(m.key,m.name+' ('+m.unit+')','cad')).join('')}</select>
       </div>
@@ -318,21 +332,26 @@ function showAnalysis() {
   update();
 }
 
+// The combined Data tab accepts old log, session and split bookmarks.
 function render() {
   const [name, id] = location.hash.slice(1).split('/');
   if (name === 'content') return main.focus();
-  const views = {log:showLog, splits:showSplits, analysis:showAnalysis, share:showRoutes};
-  const alias = {session:'splits', lab:'analysis', models:'analysis'};
-  const page = Object.hasOwn(views,name) ? name : Object.hasOwn(alias,name) ? alias[name] : 'log';
-  if (page === 'splits') current = id ? runs.find(r => r.id === id) : current || runs[0];
+  if (main.dataset.view === 'home') leaveHome();
+  const views = {home:showHome, data:showLog, analysis:showAnalysis, share:showRoutes};
+  const alias = {log:'data', splits:'data', session:'data', lab:'analysis', models:'analysis'};
+  const page = Object.hasOwn(views,name) ? name : Object.hasOwn(alias,name) ? alias[name] : 'home';
+  const detail = page === 'data' && (id || name === 'splits' || name === 'session');
+  if (detail) current = id ? runs.find(r => r.id === id) : current || runs[0];
   for (const link of document.querySelectorAll('.primary-nav a')) {
     if (link.hash === '#' + page) {
       link.setAttribute('aria-current','page');
-      document.title = link.textContent + ' · Run Atlas · Yuchen Wang';
+      document.title = detail && current ? label(current)+' · Data · Run Atlas' :
+        link.textContent + ' · Run Atlas · Yuchen Wang';
     } else link.removeAttribute('aria-current');
   }
   main.dataset.view = page;
-  views[page]();
+  if (detail) showSplits();
+  else views[page]();
 }
 window.addEventListener('hashchange', () => {
   render();
@@ -342,34 +361,13 @@ window.addEventListener('hashchange', () => {
   }
 });
 document.querySelector('.skip-link').onclick = e => { e.preventDefault(); main.focus(); };
-render();
 
-// Only the CI-generated numeric feed is read here. No Garmin credentials in the browser.
+// Only the CI-filtered public feed is read here. No Garmin credentials in the browser.
 const feedURL = 'https://raw.githubusercontent.com/Parity-W/YuchenWang.github.io/run-data/garmin.json';
 let lastUpdate = '', revision = 0, checking = false;
-function importActivities(feed) {
-  if (feed.version !== 2 || !Array.isArray(feed.activities) ||
-      !Object.keys(feed).every(k => ['version','revision','activities'].includes(k)) ||
-      (Object.hasOwn(feed,'revision') && (!Number.isSafeInteger(feed.revision) || feed.revision < 0 || feed.revision >= 1e9))) {
-    throw Error('Invalid feed');
-  }
-  function measurement(row) {
-    const keys = ['dist','pace','cad'];
-    if (!row || !Object.hasOwn(row,'dist') || !Object.hasOwn(row,'pace') ||
-        !Object.entries(row).every(([k,v]) => keys.includes(k) && Number.isFinite(v) && v > 0 && v < 1e8) ||
-        row.cad > 350) throw Error('Invalid measurement');
-    // Derived durations weight the averages. No starting timestamp or activity ID is needed.
-    return {...row,time:row.dist*row.pace};
-  }
-  return feed.activities.map(({laps,...row},i) => {
-    const summary = measurement(row);
-    if (!Array.isArray(laps)) throw Error('Invalid splits');
-    const number = feed.activities.length-i;
-    const km = [1,3,5,7,10,21,42].find(k => Math.abs(k-summary.dist) <= Math.max(.1,k*.025));
-    return {id:'sync_'+number,number,synced:true,group:km ? km+'K' : 'Other',summary,
-      laps:laps.map((l,j) => ({...measurement(l),lap:j+1})),source:'Garmin Connect'};
-  });
-}
+let awaitingFeed = true;
+render();
+
 async function refreshFeed() {
   if (checking || document.hidden) return;
   checking = true;
@@ -386,14 +384,25 @@ async function refreshFeed() {
     syncStatus = 'Garmin Connect · ' + fresh.length + ' runs · ' +
       fresh.filter(r => r.laps.length).length + ' with splits';
     if (body === lastUpdate) return;
+    const previous = lastUpdate && current?.id;
     lastUpdate = body;
-    const requested = location.hash.split('/')[1];
+    awaitingFeed = false;
     runs = [...fresh,...training.activities];
-    current = runs.find(r => r.id === requested) || runs[0];
-    const page = document.querySelector('.primary-nav [aria-current]')?.hash;
-    if (page !== '#share') render();
+    current = runs.find(r => r.id === previous) || runs[0];
+    if (main.dataset.view !== 'share') {
+      const search = document.activeElement?.id === 'search-log' ? document.activeElement : null;
+      const caret = search && [search.selectionStart,search.selectionEnd];
+      render();
+      if (caret) {
+        const input = document.getElementById('search-log');
+        input?.focus({preventScroll:true});
+        input?.setSelectionRange(...caret);
+      }
+    }
   } catch {
+    awaitingFeed = false;
     syncStatus = 'The Garmin feed is unavailable. Showing the last loaded runs.';
+    if (main.dataset.view === 'data' && !current) showSplits();
   } finally {
     checking = false;
     const state = document.getElementById('sync-state');

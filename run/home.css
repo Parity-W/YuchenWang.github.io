@@ -1,0 +1,154 @@
+/* Independent columns keep the calendar and map close to the profile. */
+body:has(main[data-view="home"]) .mast, main[data-view="home"] { width: min(1352px,94%); }
+body:has(main[data-view="home"]) .mast { min-height: 64px; }
+main[data-view="home"] { --space: clamp(16px,1.65vw,24px); padding-top: var(--space); }
+.home-layout { display: grid; grid-template-columns: minmax(0,1fr) clamp(330px,27vw,380px); gap: var(--space); align-items: start; }
+.home-left, .home-right, .home-side { display: grid; gap: var(--space); min-width: 0; grid-template-columns: minmax(0,1fr); }
+.home-card { min-width: 0; padding: clamp(16px,1.5vw,22px); background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.home-card h2 { font-size: 1.16rem; letter-spacing: -.035em; }
+.home-line, .period-row, .heat-bottom, .profile-head, .home-list-tools, .home-pager { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.home-line a, .home-note, .heat-sub, .heat-bottom, .home-pager { font-size: .815rem; }
+.home-line a { font-weight: 600; }
+.home-note, .heat-sub, .heat-bottom, .home-pager { color: var(--muted); }
+.home-note { line-height: 1.45; margin: .8rem 0 0; }
+main[data-view="home"] > .home-note { text-align: center; margin-top: var(--space); }
+.home-layout a:hover { text-decoration: underline; text-underline-offset: .16em; }
+
+/* Each mini histogram scales to the highest value within that period. */
+.home-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: min(var(--space),16px); }
+.period { display: flex; flex-direction: column; padding-block: clamp(14px,1.18vw,18px); }
+.period h2 { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: .76rem; letter-spacing: .07em; text-transform: uppercase; font-weight: 600; }
+.home-icon { stroke: var(--accent); stroke-width: 1.75; width: 17px; height: 17px; flex: none; }
+.period-total, .profile-distance { font: 600 2rem/1.15 var(--mono); letter-spacing: -.055em; margin: .54rem 0 .65rem; }
+.period-total span, .profile-distance span { font-size: .93rem; font-weight: 500; color: var(--muted); letter-spacing: -.02em; margin-left: -.28em; }
+.period-bars, .finish-strip { height: 30px; display: flex; align-items: end; gap: 3px; margin-bottom: .65rem; }
+.period-bars i, .finish-strip i { flex: 1; min-width: 1px; min-height: 3px; background: #d8e4d9; border-radius: 3px; }
+.period-bars .filled, .finish-strip .gain { background: #378467; }
+.finish-strip { align-items: center; }
+.finish-strip i { height: 11px; }
+.period-row { color: var(--ink); font-size: .84rem; }
+.period-note { display: block; font-size: .79rem; color: var(--muted); margin-top: auto; padding-top: .35rem; }
+a.period-note { color: var(--accent); font-weight: 600; }
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); text-align: center; font-size: .7rem; color: var(--muted); }
+.week-strip b { display: grid; place-items: center; width: min(100%,30px); aspect-ratio: 1; margin: .3rem auto; font-size: .8rem; border-radius: 50%; font-weight: 500; }
+.week-strip .ran b { background: var(--forest); color: white; }
+.week-strip .today b { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+
+/* Profile and personal records */
+.home-card.profile { background-color: var(--forest); color: var(--card); border-color: var(--forest); }
+.profile-head { justify-content: start; gap: 1rem; }
+.initials { display: grid; place-items: center; width: 60px; aspect-ratio: 1; border-radius: 50%; font-size: 1.3rem; letter-spacing: -.06em; font-weight: 700; color: var(--forest); background: var(--lime); }
+.profile h1 { font-size: .975rem; letter-spacing: -.015em; font-weight: 550; }
+.profile-distance { margin: .25rem 0 0; font-size: 1.94rem; }
+.profile-distance span, .profile-latest a { color: var(--lime); }
+.profile dl { margin: 1.1rem 0; border-block: 1px solid #ffffff32; display: grid; grid-template-columns: 1fr 1.22fr 1fr; padding: .9rem 0; text-align: center; }
+.profile dl div + div { border-left: 1px solid #ffffff32; }
+.profile dt, .profile-latest > span { font-size: .77rem; color: #c8e1d4; }
+.profile dd { font-size: 1.25rem; letter-spacing: -.035em; }
+.profile dd span { font-size: .82rem; font-weight: 500; letter-spacing: -.02em; }
+.profile-latest a { display: block; width: fit-content; font-size: .95rem; font-weight: 600; margin-top: .15rem; overflow-wrap: anywhere; }
+.home-best dl { margin: .9rem 0 0; }
+.home-best dl div { display: flex; align-items: center; justify-content: space-between; padding: .66rem 0; border-bottom: 1px solid var(--line); }
+.home-best dt { font-size: .91rem; color: var(--ink); }
+.home-best dd { font: 600 .98rem var(--mono); letter-spacing: -.035em; color: var(--accent); }
+
+/* The two heatmap modes share a distance scale. */
+#heat-year { min-height: 34px; padding: .3rem .55rem; font-size: .88rem; font-weight: 600; }
+.home-heat .level-0 { background-color: #e6ede4; }
+.home-heat .level-1 { background-color: #d1e997; }
+.home-heat .level-2 { background-color: #a4d787; }
+.home-heat .level-3 { background-color: #63b488; }
+.home-heat .level-4 { background-color: #2b886b; }
+.home-heat .level-5 { background-color: var(--forest); }
+.heat-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: #95b9a8 transparent; padding: .2rem .2rem .45rem; margin: 1rem -.2rem 0; }
+.heat-frame { position: relative; min-width: 705px; display: grid; grid-template-columns: 13px minmax(0,1fr); gap: 4px 6px; color: var(--muted); font-size: .7rem; }
+.month-axis, .day-grid { display: grid; grid-template-columns: repeat(var(--cols),minmax(0,1fr)); gap: 3px; }
+.month-axis { grid-column: 2; }
+.day-axis, .day-grid { display: grid; grid-template-rows: repeat(7,minmax(0,1fr)); gap: 3px; }
+.day-axis { align-items: center; font-size: .62rem; }
+.day-axis span:nth-child(2) { grid-row: 3; }
+.day-axis span:last-child { grid-row: 5; }
+.day-grid { grid-auto-flow: column; }
+.day-grid > *, .sequence-grid a, .heat-key i { min-height: 0; border: 0; padding: 0; aspect-ratio: 1; width: 100%; border-radius: 3px; }
+.day-grid button:hover, .sequence-grid a:hover { outline: 2px solid var(--forest); outline-offset: 1px; }
+.sequence-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(16px,1fr)); gap: 4px; margin: 1.25rem 0; }
+.heat-bottom { flex-wrap: wrap; padding-top: .85rem; margin-top: .6rem; border-top: 1px solid var(--line); }
+.heat-key { display: inline-flex; align-items: center; gap: 3px; font-size: .73rem; }
+.heat-key i { width: 12px; }
+.heat-key i:first-child { margin-left: .15rem; }
+.heat-key i:last-child { margin-right: .15rem; }
+.home-calendar .home-line > div { display: flex; gap: 5px; }
+.home-calendar .home-line button { font-size: 1.2rem; padding: 0; min-height: 34px; width: 34px; }
+.month-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center; align-items: center; margin-top: 1.2rem; gap: .38rem; font-size: .85rem; }
+.month-grid b { font-size: .73rem; color: var(--muted); margin-bottom: .4rem; }
+.month-grid :is(span,button) { display: grid; place-items: center; padding: 0; width: 100%; aspect-ratio: 1; font-size: inherit; min-height: 0; }
+.month-grid button { background: var(--surface); color: var(--forest); border-color: var(--line); font-weight: 650; }
+.month-grid button:hover { background: var(--lime); }
+
+/* Run log */
+#recent-runs { scroll-margin: 16px; }
+.home-list-tools, .home-pager { flex-wrap: wrap; margin-top: 1rem; }
+.distance-switch { display: inline-flex; gap: .28rem; }
+.distance-switch button, #clear-day { font-size: .81rem; padding: .3rem .82rem; border: 0; min-height: 34px; border-radius: 18px; background: var(--surface); }
+.distance-switch button:hover, #clear-day:hover { background-color: #dae9ce; }
+.distance-switch button[aria-pressed=true] { background: var(--forest); color: var(--lime); }
+#recent-runs table { margin-top: 1rem; font-size: .91rem; }
+#recent-runs th:first-child { width: 46%; overflow-wrap: anywhere; }
+#recent-runs th a { color: var(--forest); font-weight: 600; }
+#recent-runs tbody tr { position: relative; }
+#recent-runs tbody a::after { content: ""; position: absolute; inset: 0; }
+#recent-runs td { white-space: nowrap; }
+.home-pager { justify-content: end; }
+.home-pager span { margin-right: auto; }
+.home-pager button:disabled { background-color: var(--paper); color: var(--muted); }
+
+@media (max-width: 990px) {
+  .home-layout { grid-template-columns: minmax(0,1fr); }
+  .home-left, .home-right { display: contents; }
+  .profile { order: -3; }
+  .home-stats { order: -2; }
+  #journey-card { order: -1; }
+  .home-side { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+  .profile { display: grid; grid-template-columns: 1fr 1.25fr; align-items: center; row-gap: 1rem; }
+  .profile dl { border: 0; padding: 0; margin: 0; }
+  .profile-latest { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; padding-top: .6rem; border-top: 1px solid #ffffff32; }
+  .profile-latest a { margin-left: auto; }
+}
+@media (max-width: 720px) {
+  main[data-view="home"] { --space: 12px; }
+  .home-card { padding: 15px; border-radius: 14px; }
+  .home-side { grid-template-columns: minmax(0,1fr); }
+  .profile { display: block; }
+  .profile-head { gap: .8rem; }
+  .initials { width: 50px; font-size: 1.15rem; }
+  .profile-distance { font-size: 1.65rem; }
+  .profile dl { padding-top: .7rem; margin: .8rem 0; border-top: 1px solid #ffffff32; }
+  .profile-latest { gap: .2rem .6rem; }
+  .profile-latest a { margin: 0; font-size: .86rem; }
+  .period { padding: 12px; }
+  .period h2 { gap: .32rem; font-size: .66rem; letter-spacing: .035em; }
+  .period-total { font-size: 1.52rem; margin: .45rem 0; }
+  .period-total span { font-size: .76rem; }
+  .period-bars, .finish-strip { height: 23px; gap: 2px; margin-bottom: .5rem; }
+  .period-row, .period-note { font-size: .74rem; }
+  .week-strip { font-size: .59rem; }
+  .week-strip b { font-size: .64rem; }
+  .week-strip .today b { outline-offset: 0; }
+  .home-icon { height: 14px; width: 14px; }
+  .home-card .home-line h2 { font-size: 1.07rem; }
+  .heat-frame { min-width: 1024px; }
+  .heat-bottom, .home-note { font-size: .76rem; }
+  .distance-switch button, #clear-day { padding-inline: .6rem; }
+  #recent-runs table { font-size: .85rem; }
+  #recent-runs th:first-child { width: 38%; }
+  .home-pager button { font-size: .8rem; padding: .4rem .54rem; }
+}
+@media (max-width: 370px) {
+  .period { padding: 10px; }
+  .period h2 { font-size: .6rem; }
+  .period-row, .period-note { font-size: .69rem; }
+  .distance-switch button { padding-inline: .46rem; }
+  #recent-runs table { font-size: .77rem; }
+  #recent-runs th { letter-spacing: 0; }
+  .home-pager { gap: 5px; }
+}

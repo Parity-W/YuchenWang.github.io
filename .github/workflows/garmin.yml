@@ -10,6 +10,8 @@ on:
       - '.github/workflows/garmin.yml'
       - 'tools/garmin_sync.py'
       - 'tools/test_garmin_sync.py'
+      - 'tools/garmin_geo.py'
+      - 'tools/test_garmin_geo.py'
 
 permissions:
   contents: write
@@ -38,7 +40,7 @@ jobs:
         run: |
           echo 'garmin-fit-sdk==21.223.0 --hash=sha256:b954fe9fd535aeed13097e0a6e1a719caadd8d897fd4b175e4f84b45869f9c71' > "$RUNNER_TEMP/sdk.txt"
           python3 -m pip install --only-binary=:all: --require-hashes --no-deps -r "$RUNNER_TEMP/sdk.txt"
-          python3 -m unittest discover -s tools -p test_garmin_sync.py
+          python3 -m unittest discover -s tools -p 'test_garmin*.py'
       - name: Load previous public data
         if: steps.config.outputs.ready == 'true' || github.event_name != 'schedule'
         env:

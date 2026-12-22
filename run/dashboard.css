@@ -42,7 +42,9 @@ h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.
 .bars a:last-child i { background: var(--lime); }
 .bars a:is(:focus-visible,:hover) i { background: #fff; }
 .chart-key { margin-left: 2.35rem; }
-.chart-key output { color: var(--lime); text-align: center; }
+.chart-key output { color: var(--lime); text-align: center; overflow-wrap: anywhere; }
+.chart-key:has(.reading) span { display: none; }
+.chart-key output.reading { width: 100%; }
 .log-panel { scroll-margin: 10px; }
 .log-controls { gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
 .log-controls select { max-width: 170px; }
@@ -54,9 +56,12 @@ h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.
 #empty-log { text-align: center; padding: 1rem; }
 .log thead th { letter-spacing: .05em; border-block: 1px solid var(--line); }
 .log thead span { text-transform: none; font-weight: 400; letter-spacing: 0; }
-.log th:first-child { width: 17%; }
+.log th:first-child { width: 27%; }
+.log tbody tr { position: relative; cursor: pointer; }
+.log tbody th a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.log tbody tr:focus-within { background: var(--surface); }
 .log th a { color: var(--forest); }
-.log th a span { font-weight: 400; color: var(--accent); }
+.log th a .jump { font-weight: 400; color: var(--accent); }
 .log th a:hover { text-decoration: underline; }
 .log tbody small { font-size: .75rem; }
 .log td { font-weight: 500; }
@@ -80,7 +85,7 @@ h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.
   .lookup { max-width: 185px; }
   .log-controls { gap: 7px; }
   .log-controls select { padding-inline: .4rem; max-width: 145px; }
-  .log th:first-child { width: 14%; }
+  .log th:first-child { width: 26%; }
   .distance-cell i { width: 42px; }
 }
 @media (max-width: 850px) {
@@ -117,8 +122,7 @@ h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.
   #reset-filters { padding: 0; }
   .log thead th { font-size: .63rem; letter-spacing: -.02em; vertical-align: top; }
   .log thead span { display: block; }
-  .log th:first-child { width: 22%; }
-  .log th a span { display: none; }
+  .log th:first-child { width: 34%; max-width: none; }
   .log th small { font-size: .685rem; }
   .log .finish { font-size: .8rem; }
   #pagination button { font-size: .85rem; }
@@ -133,6 +137,31 @@ h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.
   .log-controls select, .lookup input { font-size: .72rem; }
   .overview { padding: 14px 12px; }
   #export-log { padding-inline: 9px; }
+}
+
+/* Data contains both the overview and the selected activity. */
+[data-view="data"] .activity-heading { margin: 0 0 1.25rem; }
+.activity-actions { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+.activity-actions a, .data-back { display: inline-flex; align-items: center; min-height: 2.5rem; font-size: .91rem; font-weight: 650; }
+.activity-actions a:hover, .data-back:hover { text-decoration: underline; }
+.activity-actions .route-link { border: 1px solid var(--line); background: var(--card); padding: .35rem .9rem; border-radius: 8px; }
+.activity-heading h1, .gap-summary span, .log th a, .rankings a, #comparison th a { overflow-wrap: anywhere; }
+@media (max-width: 990px) {
+  .activity-place { display: block; font-weight: 500; font-size: .92em; color: var(--muted); }
+  .activity-divider { display: none; }
+  .rankings .jump, .log .jump { display: none; }
+  .log th a:has(.activity-place) + small { display: none; }
+}
+@media (max-width: 720px) {
+  .rankings th:first-child, #comparison th:first-child { width: 34%; }
+  .rankings td, #comparison td { white-space: nowrap; }
+  .activity-heading h1 { font-size: clamp(1.25rem,5.7vw,1.8rem); }
+  .activity-actions { margin-bottom: .45rem; }
+  .log th a, .rankings th a, #comparison th a { line-height: 1.4; }
+  .activity-place { margin-top: .16rem; }
+}
+@media (max-width: 400px) {
+  .log th a, .rankings th a, #comparison th a { font-size: .755rem; }
 }
 
 /* Lap rankings and cumulative pace differences. */
