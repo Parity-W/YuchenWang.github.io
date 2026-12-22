@@ -32,8 +32,8 @@ def sample():
 class TestGarmin(unittest.TestCase):
     def test_private_fit_is_stripped_to_exact_allowlist(self):
         feed = api.build([activity()], {}, lambda _: api.extract_laps(sample()))
-        self.assertEqual(feed, {"version": 2, "revision": 1, "activities": [
-            {"dist": 2, "pace": 251.5, "cad": 170, "laps": [
+        self.assertEqual(feed, {"version": 4, "revision": 1, "activities": [
+            {"date": "2026-12-01", "sport": "run", "dist": 2, "pace": 251.5, "cad": 170, "laps": [
                 {"dist": 1, "pace": 251, "cad": 170},
                 {"dist": 1, "pace": 252, "cad": 170}]}]})
         # Cadence already in steps per minute on the activity summary.
@@ -41,7 +41,7 @@ class TestGarmin(unittest.TestCase):
         self.assertEqual(api.build([], feed, self.fail)["activities"], [])
 
     def test_out_of_scope(self):
-        for row in (activity(startTimeLocal="2026-10-30"), activity(activityType={"typeKey":"cycling"})):
+        for row in (activity(startTimeLocal="0001-01-01"), activity(activityType={"typeKey":"cycling"})):
             self.assertEqual(api.build([row], {}, self.fail)["activities"], [])
         for owner in ("different account", None):
             with self.assertRaises(api.SyncError):
@@ -53,8 +53,7 @@ class TestGarmin(unittest.TestCase):
         for permission in ("private", "subscribers", "public"):
             new = api.build([activity(privacy={"typeKey":permission})], old, lambda _: [])
             expected = {"dist":2, "pace":251.5, "cad":170, "laps":[]}
-            if permission == "public":
-                expected["date"] = "2026-12-01"
+            expected.update(date="2026-12-01", sport="run")
             self.assertEqual(new["activities"], [expected])
             self.assertEqual(set(new), {"version","revision","activities"})
 
@@ -72,17 +71,16 @@ class TestGarmin(unittest.TestCase):
     def test_no_routes_even_when_garmin_is_public(self):
         row = activity(privacy={"typeKey": "public"}, startLatitude=22.319, startLongitude=114.169)
         feed = api.build([row], {}, lambda _: api.extract_laps(sample()))
-        self.assertEqual(feed["version"], 3)
+        self.assertEqual(feed["version"], 4)
         result = feed["activities"][0]
         self.assertEqual((result["date"], result["city"]), ("2026-12-01", "Hong Kong"))
-        self.assertEqual(set(result), {"date", "city", "dist", "pace", "cad", "laps"})
+        self.assertEqual(set(result), {"date", "city", "dist", "pace", "cad", "laps", "sport"})
         self.assertNotIn("18:22", json.dumps(feed))
         self.assertNotIn("hidden note", json.dumps(feed))
         self.assertEqual(api.build([row], feed, self.fail), feed)
-        for privacy in ({"typeKey":"private"}, {"typeKey":"groups"}, {"typeKey":"subscribers"}, {}, None):
-            hidden = api.build([{**row, "privacy":privacy}], feed, self.fail)
-            self.assertEqual(set(hidden["activities"][0]), {"dist","pace","cad","laps"})
-            self.assertEqual(hidden["revision"], feed["revision"]+1)
+        for privacy in ({"typeKey":"private"}, {"typeKey":"groups"}, {"typeKey":"subscribers"}):
+            restricted = api.build([{**row, "privacy":privacy}], feed, self.fail)
+            self.assertEqual(restricted, feed)
         for extra in ({"date":"2026-12-32"}, {"date":"2026-12-01 12:00"}, {"city":"My address"},
                       {"route":[[[114150, 22320], [114151, 22319]]]}, {"route":[]},
                       {"lat":22.31}, {"position_long":20}, {"startLongitude":114.162}):
@@ -91,34 +89,42 @@ class TestGarmin(unittest.TestCase):
         with self.assertRaises(api.SyncError):
             api.validate({**feed, "activities":[{"dist":2,"pace":251.5,"laps":[],"city":"Hong Kong"}]})
 
-    def test_frozen_approval_never_follows_position_or_new_runs(self):
-        self.assertEqual(len(api.APPROVED), 59)
-        row = activity(startLongitude=114.169, startLatitude=22.319)
-        old = api.build([row], {}, lambda _: api.extract_laps(sample()))
-        old["revision"] = 3
-        with patch.object(api, "APPROVED", {(2, 251.5, 170)}):
-            new_row = activity(activityId=15, distance=2050, locationName="London")
-            feed = api.build([new_row, row], old, lambda _: [])
-            new, approved = feed["activities"]
-            self.assertNotIn("date", new)
-            self.assertNotIn("city", new)
-            self.assertEqual(approved["date"], "2026-12-01")
-            self.assertEqual(approved["city"], "Hong Kong")
-            self.assertEqual(approved["laps"], old["activities"][0]["laps"])
-            self.assertEqual(api.build([new_row, row], feed, self.fail), feed)
-            for change in ({"startTimeLocal":"2026-12-20"}, {"privacy":None}, {"privacy":{}},
-                           {"startTimeLocal":"2026-12-23"}):
-                self.assertNotIn("date", api.build([{**row, **change}], feed, self.fail)["activities"][0])
-            duplicate = api.build([row, {**row, "activityId":15}], old, lambda _: [])
-            self.assertTrue(all("date" not in r and "city" not in r for r in duplicate["activities"]))
-            gone = api.build([], feed, self.fail)
-            self.assertNotIn("date", api.build([row], gone, lambda _: [])["activities"][0])
+    def test_all_running_history_and_treadmill_are_included_once(self):
+        rows = [activity(activityId=i+1, activityType={"typeKey":kind}, duration=503+i,
+                         startTimeLocal="2020-10-30", locationName="Hong Kong" if i == 0 else None)
+                for i, kind in enumerate(("running", "treadmill_running", "trail_running",
+                                          "indoor_running", "track_running", "virtual_run", "walking"))]
+        rows.append(activity(activityId=10, startTimeLocal="2027-01-01", duration=513))
+        runs = api.build(rows, {}, lambda _: [])["activities"]
+        self.assertEqual([r["sport"] for r in runs],
+                         ["run", "treadmill", "trail", "indoor", "track", "virtual", "run"])
+        self.assertEqual(runs[0]["city"], "Hong Kong")
+        self.assertNotIn("city", runs[1])
+        self.assertEqual(runs[1]["date"], "2020-10-30")
+        self.assertEqual(runs[-1]["date"], "2027-01-01")
+        for invalid in (None, "Treadmill at an address", [], {"typeKey":"running"}):
+            with self.assertRaises(api.SyncError):
+                api.validate({"version":4, "activities":[{**runs[0], "sport":invalid}]})
 
-    def test_inventory(self):
-        rows = [activity(), activity(activityType={"typeKey":"treadmill_running"}, startTimeLocal="2025-01-02"),
-                activity(activityType={"typeKey":"cycling"}), activity(distance=0)]
-        self.assertEqual(api.inventory(rows), {"runs":3, "treadmill":1, "before_snapshot":1,
-                                               "no_metrics":1, "other_running":0})
+    def test_old_split_cache_upgrade(self):
+        old = {"version":3, "revision":4, "activities":[{"dist":2, "pace":251.5, "cad":170,
+                "date":"2026-12-01", "laps":api.extract_laps(sample())}]}
+        upgraded = api.build([activity(activityType={"typeKey":"treadmill_running"})], old, self.fail)
+        self.assertEqual(upgraded["activities"][0]["laps"], old["activities"][0]["laps"])
+        self.assertEqual(upgraded["activities"][0]["sport"], "treadmill")
+        self.assertEqual(upgraded["revision"], 5)
+
+    def test_limit_preserves_completed_splits_and_stops_downloads(self):
+        rows = [activity(activityId=i, duration=503+i) for i in range(3)]
+        calls = []
+        def fetch(uid):
+            calls.append(uid)
+            if len(calls) == 2:
+                raise api.RateLimit()
+            return api.extract_laps(sample())
+        result = api.build(rows, {}, fetch)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual([len(r["laps"]) for r in result["activities"]], [2,0,0])
 
     def test_visibility_coverage(self):
         rules = [{"typeKey": key} for key in ("public", "private", "groups", "subscribers", "other")]
@@ -167,7 +173,8 @@ class TestGarmin(unittest.TestCase):
             self.assertEqual(len(list(api.search(token))), 99)
             self.assertEqual(token, "Bearer example.jwt.token")
             self.assertIn("start=99", req.call_args.args[0])
-            self.assertIn("activityType=running", req.call_args.args[0])
+            self.assertNotIn("activityType=", req.call_args.args[0])
+            self.assertNotIn("startDate=", req.call_args.args[0])
 
 
 if __name__ == "__main__":

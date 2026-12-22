@@ -33,7 +33,7 @@ function label(run, local = true) {
 }
 
 function importActivities(feed) {
-  if (![2,3].includes(feed.version) || !Array.isArray(feed.activities) ||
+  if (![2,3,4].includes(feed.version) || !Array.isArray(feed.activities) ||
       !Object.keys(feed).every(k => ['version','revision','activities'].includes(k)) ||
       (Object.hasOwn(feed,'revision') && (!Number.isSafeInteger(feed.revision) || feed.revision < 0 || feed.revision >= 1e9))) {
     throw Error('Invalid feed');
@@ -46,17 +46,23 @@ function importActivities(feed) {
     // Derived durations weight the averages. No starting timestamp or activity ID is needed.
     return {...row,time:row.dist*row.pace};
   }
+  // Preserve links to the original synced runs after loading the older history.
+  const legacyStart = '2026-10-31';
+  const prior = feed.version===4 ? feed.activities.filter(a=>a.date<legacyStart).length : 0;
   return feed.activities.map((activity,i) => {
-    const {laps, date, city, ...row} = activity;
+    const {laps, date, city, sport, ...row} = activity;
+    if (feed.version===4 ? (!validDay(date) || typeof sport!=='string' || !Object.hasOwn(runSports,sport)) :
+        sport!==undefined) throw Error('Invalid activity type or day');
     if ([date,city].some(v => v !== undefined)) {
-      if (feed.version !== 3 || !validDay(date) || date < '2026-10-31' ||
+      if (feed.version < 3 || !validDay(date) || date < '1970-01-01' ||
           (city !== undefined && (typeof city !== 'string' || !Object.hasOwn(cityCenters,city)))) throw Error('Invalid activity geography');
     }
     const summary = measurement(row);
     if (!Array.isArray(laps)) throw Error('Invalid splits');
     const number = feed.activities.length-i;
     const km = [1,3,5,7,10,21,42].find(k => Math.abs(k-summary.dist) <= Math.max(.1,k*.025));
-    return {id:'sync_'+number,number,synced:true,date,city,group:km ? km+'K' : 'Other',summary,
+    const id = number<=prior ? 'history_'+number : 'sync_'+(number-prior);
+    return {id,number,synced:true,date,city,sport:sport||'run',group:km ? km+'K' : 'Other',summary,
       laps:laps.map((l,j) => ({...measurement(l),lap:j+1})),source:'Garmin Connect'};
   });
 }

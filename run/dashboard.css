@@ -92,7 +92,8 @@ h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.
   .overview { grid-template-columns: minmax(0,1fr); gap: 20px; }
   .history { border: none; border-top: 1px solid #ffffff30; padding: 16px 0 0; }
   .mileage { margin-bottom: 13px; }
-  .log-controls { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .log-controls { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .lookup { grid-column:span 2; }
   .log-controls select { width: 100%; max-width: none; }
   #source-filter { grid-column: 1; }
   #result-count { margin: auto; }
@@ -144,13 +145,15 @@ h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.
 .activity-actions { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .75rem; }
 .activity-actions a, .data-back { display: inline-flex; align-items: center; min-height: 2.5rem; font-size: .91rem; font-weight: 650; }
 .activity-actions a:hover, .data-back:hover { text-decoration: underline; }
-.activity-actions .route-link { border: 1px solid var(--line); background: var(--card); padding: .35rem .9rem; border-radius: 8px; }
+.activity-heading h1 { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
+.log th a .sport-belt { margin-block:.13rem; }
 .activity-heading h1, .gap-summary span, .log th a, .rankings a, #comparison th a { overflow-wrap: anywhere; }
 @media (max-width: 990px) {
   .activity-place { display: block; font-weight: 500; font-size: .92em; color: var(--muted); }
   .activity-divider { display: none; }
   .rankings .jump, .log .jump { display: none; }
   .log th a:has(.activity-place) + small { display: none; }
+  .log th a .sport-belt { display:flex; width:fit-content; margin:0 0 3px; }
 }
 @media (max-width: 720px) {
   .rankings th:first-child, #comparison th:first-child { width: 34%; }
@@ -216,9 +219,9 @@ h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.
   .gap-summary, .gap-scale { font-size: .73rem; }
   .effort-note a { display: block; float: none; }
 }
-@media (max-width: 380px) {
+@media (max-width: 570px) {
   .log-controls { grid-template-columns: 1fr 1fr; }
-  .lookup, #order { grid-column: 1/-1; }
+  .lookup { grid-column: 1/-1; }
   .lookup input, .log-controls select { font-size: .85rem; }
   .log-controls select { padding-inline: 5px; }
   #result-count { margin-left: 0; }

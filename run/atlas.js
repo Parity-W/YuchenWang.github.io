@@ -2,6 +2,12 @@
 
 const main = document.querySelector('main');
 let runs = training.activities;
+let completeHistory = false;
+// The original spreadsheet is a reference copy. It may overlap Garmin history.
+function allRecords() { return completeHistory ? [...runs,...training.activities] : runs; }
+function sourceRuns(source) {
+  return source === 'archive' ? training.activities : source === 'sync' ? runs.filter(r=>r.synced) : runs;
+}
 let syncStatus = 'Checking for Garmin runs…';
 const records = training.personalRecords;
 const dateKey = 'runAtlasDatesV2';
@@ -46,11 +52,12 @@ function stats(items) {
 // Reuse date and place labels without repeating a fallback distance in run pickers.
 function runOption(r) {
   const title = label(r), distance = r.summary.dist.toFixed(2)+' km';
-  return title.includes(distance) ? title : title+' · '+distance;
+  const type = !r.synced ? 'Export · ' : r.sport==='run' ? '' : sportName(r)+' · ';
+  return type+(title.includes(distance) ? title : title+' · '+distance);
 }
 function activityTitle(r) {
   const [first,...rest] = label(r).split(' · ');
-  return rest.length ? `${first}<span class="activity-divider"> · </span><span class="activity-place">${rest.join(' · ')}</span>` : first;
+  return sportIcon(r)+(rest.length ? `${first}<span class="activity-divider"> · </span><span class="activity-place">${rest.join(' · ')}</span>` : first);
 }
 
 const pace = lap => lap.time / lap.dist;
@@ -140,13 +147,13 @@ function showSplits() {
       <div class="activity-actions">
         <a class="data-back" href="#data">← Back to Data</a>
       </div>
-      <h1>${label(r)}</h1>
+      <h1>${sportIcon(r)}<span id="run-title">${label(r)}</span></h1>
     </div>
     ${summary(s.dist,s.time,r.synced ? ['Splits',r.laps.length] : ['Time',clock(s.time)],
     [r.synced ? ['Best full split',best] : ['Avg HR',measureRun(r,'hr')+' bpm'],['Cadence',measureRun(r,'cad') === '—' ? '—' : measureRun(r,'cad')+' spm']])}
     <div class="panel">
       <div class="tools">
-        <select aria-label="Run" id="run">${runs.map(a => option(a.id,runOption(a),r.id)).join('')}</select>
+        <select aria-label="Run" id="run">${allRecords().map(a => option(a.id,runOption(a),r.id)).join('')}</select>
         ${rows ? `<select aria-label="Split metric" id="metric">${metrics.map(x => option(x.key,x.name+' ('+x.unit+')',metric)).join('')}</select>` : ''}
       </div>
       <section id="benchmark" aria-label="Pacing context"></section>
@@ -171,7 +178,7 @@ function showSplits() {
   if (!r.synced) document.getElementById('date').oninput = e => {
     if (e.target.value) dates[r.id] = e.target.value;
     else delete dates[r.id];
-    document.querySelector('.activity-heading h1').textContent = label(r);
+    document.getElementById('run-title').textContent = label(r);
     document.getElementById('run').selectedOptions[0].textContent = runOption(r);
     document.title = label(r)+' · Data · Run Atlas';
     try { localStorage.setItem(dateKey,JSON.stringify(dates)); }
@@ -205,7 +212,8 @@ function compare(r, key) {
   };
 }
 function pacing(key) {
-  const rows = comparable().filter(r => !r.synced || key === 'pace' || key === 'cad')
+  const pool = ['hr','power'].includes(key) ? training.activities : runs;
+  const rows = pool.filter(r => full(r).length>=2)
     .map(r => compare(r,key));
   const range = Math.max(...rows.map(row => Number.isFinite(row.change) ? Math.abs(row.change) : 0)) || 1;
   const available = rows.filter(row => Number.isFinite(row.change)).length;
@@ -218,7 +226,7 @@ function pacing(key) {
       <td>${Number.isFinite(change) ? `<div class="delta"><span><i style="width:${50*Math.abs(change)/range}%;${change < 0 ? 'right:50%' : 'left:50%'}"></i></span>${signed(change,1)}</div>` : '—'}</td>
       <td>${cv.toFixed(1)}%</td></tr>`).join('')}</tbody></table>
       ${rows.length > 8 ? `<button id="expand-pacing" aria-expanded="false">Show all ${rows.length} runs</button>` : ''}
-      <p class="note">${available} of ${runs.length} runs have both blocks for this metric. Δ = last block minus first. ${key === 'pace' ? 'Negative means a faster finish.' : 'Block averages are weighted by time.'}
+      <p class="note">${available} of ${pool.length} ${pool===runs?'runs':'archived runs'} have both blocks for this metric. Δ = last block minus first. ${key === 'pace' ? 'Negative means a faster finish.' : 'Block averages are weighted by time.'}
       Blocks cover equal distances, skipping partial laps and any unpaired middle lap.
       Pace CV is the standard deviation of all full-split paces divided by their mean. Lower values mean steadier pacing.</p>`;
   const more = document.getElementById('expand-pacing');
@@ -233,7 +241,7 @@ function pacing(key) {
 
 // Use one session at a time so that between-run differences do not drive the slope.
 function formPlot() {
-  const r = runs.find(a => a.id === document.getElementById('form-run').value);
+  const r = allRecords().find(a => a.id === document.getElementById('form-run').value);
   const select = document.getElementById('form-metric');
   for (const item of select.options) item.disabled = r.synced && item.value !== 'cad';
   if (r.synced) select.value = 'cad';
@@ -292,7 +300,7 @@ function showAnalysis() {
     <details ${initial ? '' : 'hidden'}>
       <summary>Running form vs pace</summary>
       <div class="tools">
-        <select id="form-run" aria-label="Run for form comparison">${comparable().map(r => option(r.id,runOption(r),initial.id)).join('')}</select>
+        <select id="form-run" aria-label="Run for form comparison">${allRecords().filter(r=>full(r).length>=2).map(r => option(r.id,runOption(r),initial?.id)).join('')}</select>
         <select id="form-metric" aria-label="Form metric">${training.metrics.filter(m => ['cad','stride','gct','vr','power','hr'].includes(m.key))
           .map(m => option(m.key,m.name+' ('+m.unit+')','cad')).join('')}</select>
       </div>
@@ -340,7 +348,7 @@ function render() {
   const alias = {log:'data', splits:'data', session:'data', lab:'analysis', models:'analysis'};
   const page = Object.hasOwn(views,name) ? name : Object.hasOwn(alias,name) ? alias[name] : 'home';
   const detail = page === 'data' && (id || name === 'splits' || name === 'session');
-  if (detail) current = id ? runs.find(r => r.id === id) : current || runs[0];
+  if (detail) current = id ? allRecords().find(r => r.id === id) : current || runs[0];
   for (const link of document.querySelectorAll('.primary-nav a')) {
     if (link.hash === '#' + page) {
       link.setAttribute('aria-current','page');
@@ -386,8 +394,9 @@ async function refreshFeed() {
     const previous = lastUpdate && current?.id;
     lastUpdate = body;
     awaitingFeed = false;
-    runs = [...fresh,...training.activities];
-    current = runs.find(r => r.id === previous) || runs[0];
+    completeHistory = feed.version===4;
+    runs = completeHistory ? fresh : [...fresh,...training.activities];
+    current = allRecords().find(r => r.id === previous) || runs[0];
     if (main.dataset.view !== 'share') {
       const search = document.activeElement?.id === 'search-log' ? document.activeElement : null;
       const caret = search && [search.selectionStart,search.selectionEnd];

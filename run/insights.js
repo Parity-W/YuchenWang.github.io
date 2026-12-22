@@ -3,13 +3,13 @@
 let effortDistance = 5, effortSource = '';
 function showEfforts() {
   const section = document.getElementById('best-efforts');
-  const pool = runs.filter(r => !effortSource || (effortSource === 'sync') === !!r.synced);
+  const pool = sourceRuns(effortSource);
   const rankings = [1,3,5,10].map(km => ({km, rows: AtlasEfforts.rank(pool,km)}));
   const {rows} = rankings.find(item => item.km === effortDistance);
   section.innerHTML = `<div class="tools">
       <h2>Best efforts</h2>
       <select id="effort-source" aria-label="Best efforts source">
-       ${option('', 'All sources',effortSource)}${option('sync','Garmin',effortSource)}${option('archive','Original export',effortSource)}
+       ${option('', completeHistory?'All runs':'All sources',effortSource)}${option('sync','Garmin',effortSource)}${option('archive','Original export',effortSource)}
       </select>
     </div>
     <div class="effort-cards" role="group" aria-label="Best effort distance">
@@ -61,7 +61,8 @@ let paceTarget = '5:00';
 let comparisonChoice;
 function showBenchmark(run) {
   const host = document.getElementById('benchmark');
-  const baseline = AtlasEfforts.baseline(runs,run);
+  const pool = completeHistory && !run.synced ? training.activities : runs;
+  const baseline = AtlasEfforts.baseline(pool,run);
   const distance = run.summary.dist;
   const range = (distance*.85).toFixed(2)+'–'+(distance*1.15).toFixed(2)+' km';
   const delta = baseline.pace ? Math.round(pace(run.summary)-baseline.pace) : null;
@@ -72,7 +73,7 @@ function showBenchmark(run) {
     host.innerHTML = `<p class="note">${description}</p>`;
     return;
   }
-  const peers = runs.filter(r => r.id !== run.id && !distanceMismatch(r) &&
+  const peers = pool.filter(r => r.id !== run.id && !distanceMismatch(r) &&
     AtlasEfforts.gaps(run.laps,r.laps).length >= 2)
     .sort((a,b) => Math.abs(a.summary.dist-distance) - Math.abs(b.summary.dist-distance));
   host.innerHTML = `<div class="tools"><h2>Pace comparison</h2>
