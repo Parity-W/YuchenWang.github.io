@@ -1,0 +1,30 @@
+.sport-icon {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin: -.16em .38em 0 0;
+  line-height: 1;
+  color: inherit;
+}
+.sport-icon svg {
+  flex: none;
+  width: clamp(17px, 1.32em, 32px);
+  aspect-ratio: 1;
+  stroke: currentColor;
+  stroke-width: 2.45;
+}
+.sport-belt {
+  color: var(--forest);
+  background: var(--lime);
+  gap: .25em;
+  padding: .22em .55em .22em .38em;
+  border-radius: .48em;
+  font-size: clamp(.68rem, .84em, .95rem);
+  font-weight: 650;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.sport-belt svg { width: 1.62em; }
+@media (max-width: 520px) {
+  .sport-belt { padding: .16em .38em .16em .2em; gap: .16em; }
+}

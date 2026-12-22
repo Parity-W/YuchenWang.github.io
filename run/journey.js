@@ -5,15 +5,12 @@ let journeyCoast;
 function cityTour(list) {
   const places = new Map();
   for (const r of [...list].reverse()) {
-    if(!r.city && !r.route?.length) continue;
-    const name = r.city || 'Other routes';
-    if(!places.has(name)) places.set(name,{name, center:cityCenters[name], km:0, tracks:[]});
+    if(!r.city) continue;
+    const name = r.city;
+    if(!places.has(name)) places.set(name,{name, center:cityCenters[name], km:0, count:0, tracks:[]});
     const place = places.get(name);
     place.km += r.summary.dist;
-    if(r.route?.length) {
-      const lines = r.route.map(line=>line.map(([x,y])=>[x/1000,y/1000]));
-      place.tracks.unshift({run:r,lines,name:label(r),km:r.summary.dist});
-    }
+    place.count++;
   }
   return [...places.values()];
 }
@@ -161,9 +158,9 @@ function drawJourney(host,coast,groups,guide,requested) {
       ${groups.map((g,i)=>`<button data-place="${i}">${g.name}</button>`).join('')}
     </div>
     <div class="journey-landmark"></div>
-    <div class="journey-foot"><span>${guide?'Route guide · not activity GPS':'Public runs · both ends hidden'}</span>
+    <div class="journey-foot"><span>${guide?'Route guide · not activity GPS':'City centers only · GPS private'}</span>
     <details><summary>Map info</summary>
-      <p>${guide?'An illustrated tour of public trails from the Share guide.':'Curves connect city centers. Activity tracks are rounded to a 0.001° grid and omit at least 500 m around both ends.'}
+      <p>${guide?'An illustrated tour of public trails from the Share guide.':'Markers show city centers. Lines connect cities for illustration. Individual routes stay private.'}
       Made with <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Hong Kong coastline © HKSAR Government,
       <a href="https://data.gov.hk/en-data/dataset/hk-censtatd-census_geo-2021-population-census-by-dcd">C&amp;SD</a>.</p>
     </details></div>`;
@@ -182,7 +179,7 @@ function drawJourney(host,coast,groups,guide,requested) {
     const title=item?item.name:group.name;
     const link=item?.run?'#data/'+item.run.id:guide?'#share':'#data';
     const nav=selected>=0&&group.tracks.length>1;
-    info.innerHTML=`<a href="${link}">${title} ↗<small>${(item||group).km.toFixed(2)} km${nav?' · '+(track+1)+' of '+group.tracks.length+' tracks':''}</small></a>
+    info.innerHTML=`<a href="${link}">${title} ↗<small>${(item||group).km.toFixed(2)} km${group.count?' · '+group.count+(group.count===1?' run':' runs'):''}</small></a>
       ${nav?'<div><button aria-label="Previous route">‹</button><button aria-label="Next route">›</button></div>':''}`;
     for(const [i,b] of info.querySelectorAll('button').entries()) b.onclick=()=>{
       track=(track+(i?1:-1)+group.tracks.length)%group.tracks.length;start();
@@ -195,7 +192,9 @@ function drawJourney(host,coast,groups,guide,requested) {
     tour=selected===-1;
     sequence=tour?locations:[group];
     const coords=tour?locations.map(g=>g.center):item?item.lines.flat():[group.center];
-    geometry=landLayer(canvas,coast,coords);
+    const [lon,lat]=coords[0];
+    const bounds=coords.length===1?[[lon-.13,lat-.09],[lon+.13,lat+.09]]:coords;
+    geometry=landLayer(canvas,coast,bounds);
     const {xy}=geometry;
     dots=tour||!item?coords.map(xy):[];
     paths=tour?dots.slice(1).map((b,i)=>journeyLine([journeyArc(dots[i],b)])):

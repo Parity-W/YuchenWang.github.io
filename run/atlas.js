@@ -139,7 +139,6 @@ function showSplits() {
   main.innerHTML = `<div class="activity-heading">
       <div class="activity-actions">
         <a class="data-back" href="#data">← Back to Data</a>
-        ${r.route?.length ? `<a class="route-link" href="#home/${r.id}">View route →</a>` : ''}
       </div>
       <h1>${label(r)}</h1>
     </div>
@@ -346,7 +345,7 @@ function render() {
     if (link.hash === '#' + page) {
       link.setAttribute('aria-current','page');
       document.title = detail && current ? label(current)+' · Data · Run Atlas' :
-        link.textContent + ' · Run Atlas · Yuchen Wang';
+        link.textContent + ' · Run Atlas';
     } else link.removeAttribute('aria-current');
   }
   main.dataset.view = page;

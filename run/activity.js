@@ -17,14 +17,6 @@ function validDay(day) {
     Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10) === day;
 }
 
-function validRoute(route) {
-  let count = 0;
-  return Array.isArray(route) && route.every(line => Array.isArray(line) && line.length >= 2 &&
-    line.every(p => ++count <= 512 && Array.isArray(p) && p.length === 2 &&
-      p.every(Number.isInteger) && Math.abs(p[0]) <= 180000 && Math.abs(p[1]) <= 90000 &&
-      (p[0] !== 0 || p[1] !== 0)));
-}
-
 function dayOf(run, local = true) {
   const day = run.date || (!run.synced && local && dates[run.id]);
   return validDay(day) ? day : '';
@@ -55,17 +47,16 @@ function importActivities(feed) {
     return {...row,time:row.dist*row.pace};
   }
   return feed.activities.map((activity,i) => {
-    const {laps, date, city, route, ...row} = activity;
-    if ([date,city,route].some(v => v !== undefined)) {
+    const {laps, date, city, ...row} = activity;
+    if ([date,city].some(v => v !== undefined)) {
       if (feed.version !== 3 || !validDay(date) || date < '2026-10-31' ||
-          (city !== undefined && (typeof city !== 'string' || !Object.hasOwn(cityCenters,city))) ||
-          (route !== undefined && !validRoute(route))) throw Error('Invalid activity geography');
+          (city !== undefined && (typeof city !== 'string' || !Object.hasOwn(cityCenters,city)))) throw Error('Invalid activity geography');
     }
     const summary = measurement(row);
     if (!Array.isArray(laps)) throw Error('Invalid splits');
     const number = feed.activities.length-i;
     const km = [1,3,5,7,10,21,42].find(k => Math.abs(k-summary.dist) <= Math.max(.1,k*.025));
-    return {id:'sync_'+number,number,synced:true,date,city,route,group:km ? km+'K' : 'Other',summary,
+    return {id:'sync_'+number,number,synced:true,date,city,group:km ? km+'K' : 'Other',summary,
       laps:laps.map((l,j) => ({...measurement(l),lap:j+1})),source:'Garmin Connect'};
   });
 }

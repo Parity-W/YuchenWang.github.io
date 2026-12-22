@@ -69,43 +69,56 @@ class TestGarmin(unittest.TestCase):
         with self.assertRaises(api.SyncError):
             api.build([activity()], {}, lambda _: [{"dist":2,"pace":251.5,"gps":[] }])
 
-    def test_only_public_dates_and_generalized_routes(self):
-        route = [[[114150, 22320], [114151, 22319]]]
+    def test_no_routes_even_when_garmin_is_public(self):
         row = activity(privacy={"typeKey": "public"}, startLatitude=22.319, startLongitude=114.169)
-        def fetch(_):
-            return api.extract_laps(sample()), route
-        feed = api.build([row], {}, self.fail, fetch_public=fetch)
+        feed = api.build([row], {}, lambda _: api.extract_laps(sample()))
         self.assertEqual(feed["version"], 3)
         result = feed["activities"][0]
         self.assertEqual((result["date"], result["city"]), ("2026-12-01", "Hong Kong"))
-        self.assertEqual(result["route"], route)
+        self.assertEqual(set(result), {"date", "city", "dist", "pace", "cad", "laps"})
         self.assertNotIn("18:22", json.dumps(feed))
         self.assertNotIn("hidden note", json.dumps(feed))
-        self.assertEqual(api.build([row], feed, self.fail, fetch_public=self.fail), feed)
+        self.assertEqual(api.build([row], feed, self.fail), feed)
         for privacy in ({"typeKey":"private"}, {"typeKey":"groups"}, {"typeKey":"subscribers"}, {}, None):
-            hidden = api.build([{**row, "privacy":privacy}], feed, self.fail, fetch_public=self.fail)
+            hidden = api.build([{**row, "privacy":privacy}], feed, self.fail)
             self.assertEqual(set(hidden["activities"][0]), {"dist","pace","cad","laps"})
             self.assertEqual(hidden["revision"], feed["revision"]+1)
         for extra in ({"date":"2026-12-32"}, {"date":"2026-12-01 12:00"}, {"city":"My address"},
-                      {"route":[[[114.1,22.2],[114.2,22.5]]]}, {"lat":22.31}):
+                      {"route":[[[114150, 22320], [114151, 22319]]]}, {"route":[]},
+                      {"lat":22.31}, {"position_long":20}, {"startLongitude":114.162}):
             with self.assertRaises(api.SyncError):
                 api.validate({**feed, "activities":[{**result, **extra}]})
+        with self.assertRaises(api.SyncError):
+            api.validate({**feed, "activities":[{"dist":2,"pace":251.5,"laps":[],"city":"Hong Kong"}]})
 
-    def test_geo_migration_retains_old_laps_and_skips_undated_entries(self):
-        rows = [activity(activityId=i+1, duration=503+i) for i in range(2)]
-        old = api.build(rows, {}, lambda uid: api.extract_laps(sample()))
-        public = [{**r, "privacy":{"typeKey":"public"}} for r in rows]
-        with patch.object(api, "MAX_FILES", 1):
-            first = api.build(public, old, self.fail, fetch_public=lambda _: ([], []))
-            self.assertTrue(all(row["laps"] for row in first["activities"]))
-            self.assertEqual(sum("route" in row for row in first["activities"]), 1)
-            second = api.build(public, first, self.fail, fetch_public=lambda _: ([], []))
-            self.assertEqual(sum("route" in row for row in second["activities"]), 2)
-            self.assertEqual(api.build(public, second, self.fail, fetch_public=self.fail), second)
-        with self.assertRaises(api.SyncError):
-            api.validate({**old, "activities":[{**old["activities"][0],"date":"2026-12-01"}]})
-        with self.assertRaises(api.SyncError):
-            api.validate({**first, "activities":[{**old["activities"][0],"city":"Hong Kong"}]})
+    def test_frozen_approval_never_follows_position_or_new_runs(self):
+        self.assertEqual(len(api.APPROVED), 59)
+        row = activity(startLongitude=114.169, startLatitude=22.319)
+        old = api.build([row], {}, lambda _: api.extract_laps(sample()))
+        old["revision"] = 3
+        with patch.object(api, "APPROVED", {(2, 251.5, 170)}):
+            new_row = activity(activityId=15, distance=2050, locationName="London")
+            feed = api.build([new_row, row], old, lambda _: [])
+            new, approved = feed["activities"]
+            self.assertNotIn("date", new)
+            self.assertNotIn("city", new)
+            self.assertEqual(approved["date"], "2026-12-01")
+            self.assertEqual(approved["city"], "Hong Kong")
+            self.assertEqual(approved["laps"], old["activities"][0]["laps"])
+            self.assertEqual(api.build([new_row, row], feed, self.fail), feed)
+            for change in ({"startTimeLocal":"2026-12-20"}, {"privacy":None}, {"privacy":{}},
+                           {"startTimeLocal":"2026-12-23"}):
+                self.assertNotIn("date", api.build([{**row, **change}], feed, self.fail)["activities"][0])
+            duplicate = api.build([row, {**row, "activityId":15}], old, lambda _: [])
+            self.assertTrue(all("date" not in r and "city" not in r for r in duplicate["activities"]))
+            gone = api.build([], feed, self.fail)
+            self.assertNotIn("date", api.build([row], gone, lambda _: [])["activities"][0])
+
+    def test_inventory(self):
+        rows = [activity(), activity(activityType={"typeKey":"treadmill_running"}, startTimeLocal="2025-01-02"),
+                activity(activityType={"typeKey":"cycling"}), activity(distance=0)]
+        self.assertEqual(api.inventory(rows), {"runs":3, "treadmill":1, "before_snapshot":1,
+                                               "no_metrics":1, "other_running":0})
 
     def test_visibility_coverage(self):
         rules = [{"typeKey": key} for key in ("public", "private", "groups", "subscribers", "other")]

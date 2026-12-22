@@ -1,4 +1,4 @@
-"""Publish running metrics, plus redacted geography only for public Garmin runs."""
+"""Publish running metrics and authorized calendar dates and cities. No tracks."""
 import datetime as dt
 import io
 import json
@@ -62,12 +62,14 @@ def authorize(key):
     return "Bearer " + raw
 
 
-def search(auth):
+def search(auth, full_history=False):
     # Reconcile the entire window, including changes and deletions.
     seen = set()
     for offset in range(0, 10000, 99):
-        query = urllib.parse.urlencode(dict(start=offset, limit=99, startDate=START,
-                                            activityType="running", sortOrder="desc"))
+        params = dict(start=offset, limit=99, sortOrder="desc")
+        if not full_history:
+            params.update(startDate=START, activityType="running")
+        query = urllib.parse.urlencode(params)
         batch = json.loads(request("/activitylist-service/activities/search/activities?" + query, auth))
         if not isinstance(batch, list):
             raise SyncError("Unexpected Garmin search response.")
@@ -98,20 +100,20 @@ def metrics(meters, seconds, cadence):
     return result
 
 
-def decode(raw, include_route=False):
+def extract_laps(raw):
     from garmin_fit_sdk import Decoder, Stream
     if raw.startswith(b"PK"):
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             files = [f for f in archive.infolist() if f.filename.lower().endswith(".fit")]
             if len(files) != 1 or files[0].file_size > MAX_BYTES:
-                return [], None
+                return []
             with archive.open(files[0]) as fit:
                 raw = fit.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES or raw[8:12] != b".FIT":
-        return [], None
+        return []
     messages, errors = Decoder(Stream.from_byte_array(bytearray(raw))).read()
     if errors:
-        return [], None
+        return []
     laps = []
     for item in messages.get("lap_mesgs", []):
         # FIT reports running cadence in cycles/minute. Garmin activity summaries use steps/minute.
@@ -121,25 +123,19 @@ def decode(raw, include_route=False):
                       2 * (rpm + fraction) if rpm else None)
         if lap:
             laps.append(lap)
-    route = geo.generalized_route(messages.get("record_mesgs", [])) if include_route else None
-    return laps, route
+    return laps
 
 
-def extract_laps(raw):
-    return decode(raw)[0]
-
-
-def download(activity, auth, include_route=False):
+def download(activity, auth):
     try:
-        raw = request("/download-service/files/activity/" + activity, auth)
-        return decode(raw, include_route)
+        return extract_laps(request("/download-service/files/activity/" + activity, auth))
     except SyncError:
         raise
     except urllib.error.HTTPError as error:
         print(f"Activity file unavailable (HTTP {error.code}).")
-        return [], None
+        return []
     except (urllib.error.URLError, OSError, ValueError, zipfile.BadZipFile, KeyError, IndexError):
-        return [], None
+        return []
 
 
 def validate(feed):
@@ -149,8 +145,8 @@ def validate(feed):
             raise SyncError("Invalid measurement.")
         allowed = {"dist", "pace", "cad"} | ({"laps"} if kind == "run" else set())
         if kind == "run" and feed["version"] == 3:
-            allowed.update(("date", "city", "route"))
-            if any(k in entry for k in ("date", "city", "route")):
+            allowed.update(("date", "city"))
+            if "date" in entry or "city" in entry:
                 try:
                     date = dt.date.fromisoformat(entry["date"]).isoformat()
                     if date != entry["date"] or date < START:
@@ -159,8 +155,6 @@ def validate(feed):
                     raise SyncError("Invalid public date.") from None
                 if "city" in entry and (not isinstance(entry["city"], str) or entry["city"] not in geo.CITIES):
                     raise SyncError("Invalid city.")
-                if "route" in entry and not geo.valid_route(entry["route"]):
-                    raise SyncError("Invalid generalized route.")
         if (entry.keys() - allowed or not number(entry.get("dist")) or
                 not number(entry.get("pace")) or
                 ("cad" in entry and (not number(entry["cad"]) or entry["cad"] > 350))):
@@ -187,7 +181,14 @@ def compatible(summary, laps):
     return time_error <= .01 or (time_error <= .05 and distance_error <= .05)
 
 
-def build(rows, previous, fetch_laps, retry=False, fetch_public=None):
+# Frozen measurement triples from the 59 already published summaries in revision 3.
+# This is not a moving window. Never authorize a new private run by its position.
+APPROVED = frozenset(tuple(v) for v in json.loads(
+    Path(__file__).with_name("garmin_approved.json").read_text("utf8")))
+APPROVED_THROUGH = "2026-12-22"
+
+
+def build(rows, previous, fetch_laps, retry=False):
     from collections import Counter
     # The Garmin identifier is used only in memory for retrieval and duplicate checks.
     # The cache key is a tuple of already-published statistics, not a persistent account ID.
@@ -212,54 +213,46 @@ def build(rows, previous, fetch_laps, retry=False, fetch_public=None):
         summary = metrics(row.get("distance"), row.get("duration"),
                           row.get("averageRunningCadenceInStepsPerMinute"))
         if summary:
-            if geo.public(row):
-                summary["date"] = local_day
-                city = geo.city(row)
-                if city:
-                    summary["city"] = city
-            candidates.append((uid, summary))
+            candidates.append((uid, summary, row, local_day))
 
     previous_runs = []
     if previous.get("version") in (2, 3):
         validate(previous)
         previous_runs = previous["activities"]
-    counts = Counter(key(run) for _, run in candidates)
+    counts = Counter(key(run) for _, run, _, _ in candidates)
     old_counts = Counter(map(key, previous_runs))
     cached = {key(run): run for run in previous_runs
               if old_counts[key(run)] == counts[key(run)] == 1}
 
-    def same_public_run(old, summary):
-        return ("date" in summary and old.get("date") == summary["date"]
-                and old.get("city") == summary.get("city") and "route" in old)
-
-    # Keep valid numeric splits during migration. Re-evaluate permission and
-    # locality from live summaries on every pass, including cache hits.
-    missing, backfill, retry_keys = [], [], []
-    for uid, summary in candidates:
-        old = cached.get(key(summary), {})
+    # Only the approved numeric snapshot can bootstrap restricted dates. Then
+    # require the same previously published date. Drop ambiguous or deleted runs.
+    initial = (previous.get("version") == 2 and previous.get("revision") == 3
+               and len(previous_runs) == len(APPROVED) and set(old_counts) == APPROVED)
+    missing, retry_keys = [], []
+    for uid, summary, row, local_day in candidates:
+        signature = key(summary)
+        old = cached.get(signature)
+        approved = (old is not None and signature in APPROVED and local_day <= APPROVED_THROUGH
+                    and (initial or old.get("date") == local_day))
+        if geo.public(row) or (approved and geo.restricted(row)):
+            summary["date"] = local_day
+            city = geo.city(row, approved=approved)
+            if city:
+                summary["city"] = city
         if not old:
             missing.append(uid)
-        elif fetch_public and "date" in summary and not same_public_run(old, summary):
-            backfill.append(uid)
         elif retry and not old["laps"]:
             retry_keys.append(uid)
     if retry_keys:
         offset = (int(dt.datetime.now(dt.timezone.utc).timestamp()) // 300 * MAX_FILES) % len(retry_keys)
         retry_keys = retry_keys[offset:] + retry_keys[:offset]
-    batch = set((missing + backfill + retry_keys)[:MAX_FILES])
+    batch = set((missing + retry_keys)[:MAX_FILES])
     activities = []
-    for uid, summary in candidates:
+    for uid, summary, _, _ in candidates:
         old = cached.get(key(summary), {})
         laps = old.get("laps", [])
-        if same_public_run(old, summary):
-            summary["route"] = old["route"]
         if uid in batch:
-            if "date" in summary and fetch_public:
-                new_laps, route = fetch_public(uid)
-                if route is not None:
-                    summary["route"] = route
-            else:
-                new_laps = fetch_laps(uid)
+            new_laps = fetch_laps(uid)
             if new_laps and compatible(summary, new_laps):
                 laps = new_laps
             elif new_laps:
@@ -278,14 +271,32 @@ def visibility_coverage(rows):
     """Report only totals. Never log individual responses or privacy labels."""
     counts = {"public": 0, "restricted": 0, "unknown": 0}
     for row in rows:
-        rule = row.get("privacy")
         if geo.public(row):
             counts["public"] += 1
-        elif isinstance(rule, dict) and rule.get("typeKey") in ("private", "subscribers", "groups"):
+        elif geo.restricted(row):
             counts["restricted"] += 1
         else:
             counts["unknown"] += 1
     return counts
+
+
+def inventory(rows):
+    """Only aggregate counts for eligible types. No dates, IDs, names or locations."""
+    types = {"runs": 0, "treadmill": 0, "before_snapshot": 0, "no_metrics": 0, "other_running": 0}
+    for row in rows:
+        if row.get("ownerDisplayName") != OWNER:
+            raise SyncError("The Garmin owner could not be verified. Feed unchanged.")
+        activity_type = row.get("activityType") or {}
+        kind = activity_type.get("typeKey")
+        if kind not in RUN_TYPES:
+            if activity_type.get("parentTypeId") == 1 or "running" in str(kind):
+                types["other_running"] += 1
+            continue
+        types["runs"] += 1
+        types["treadmill"] += int(kind == "treadmill_running")
+        types["before_snapshot"] += int(row["startTimeLocal"][:10] < START)
+        types["no_metrics"] += int(not metrics(row.get("distance"), row.get("duration"), None))
+    return types
 
 
 def main():
@@ -298,9 +309,12 @@ def main():
     auth = authorize(key)
     now = dt.datetime.now(dt.timezone.utc)
     retry = os.environ.get("GITHUB_EVENT_NAME") != "schedule" or now.hour == 0
+    if os.environ.get("GITHUB_EVENT_NAME") == "push":
+        totals = inventory(search(auth, full_history=True))
+        print("Run inventory: {runs} total, {treadmill} treadmill, {before_snapshot} before cutoff, "
+              "{no_metrics} without metrics, {other_running} unclassified.".format(**totals))
     rows = list(search(auth))
-    result = build(rows, previous, lambda uid: download(uid, auth)[0], retry=retry,
-                   fetch_public=lambda uid: download(uid, auth, include_route=True))
+    result = build(rows, previous, lambda uid: download(uid, auth), retry=retry)
     counts = visibility_coverage(rows)
     print("Garmin visibility: {public} public, {restricted} restricted, {unknown} unknown.".format(**counts))
     if result != previous:
@@ -308,10 +322,9 @@ def main():
         print("Running metrics updated.")
     else:
         print("Running metrics unchanged.")
-    count_public = sum("date" in row for row in result["activities"])
+    count_dates = sum("date" in row for row in result["activities"])
     count_city = sum("city" in row for row in result["activities"])
-    count_tracks = sum(bool(row.get("route")) for row in result["activities"])
-    print(f"Public runs: {count_public}, city labels: {count_city}, generalized tracks: {count_tracks}.")
+    print(f"Approved dates: {count_dates}, city labels: {count_city}. GPS excluded.")
     if not result["activities"]:
         print("No eligible running summaries.")
     elif any(not r["laps"] for r in result["activities"]):

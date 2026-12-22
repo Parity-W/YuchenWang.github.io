@@ -1,6 +1,6 @@
 'use strict';
 
-const homeState = {year:'', month:'', day:'', minimum:0, offset:0};
+const homeState = {year:'recent', metric:'distance', month:'', day:'', minimum:0, offset:0};
 const homeMonths = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const oneDay = 86400000;
 let stopJourney;
@@ -111,8 +111,8 @@ function homeProfile() {
   const latest = runs.find(r=>r.synced);
   const places = new Set(runs.map(r=>r.city).filter(Boolean)).size;
   return `<section class="home-card profile">
-    <div class="profile-head"><span class="initials">YW</span>
-      <div><h1>Yuchen Wang</h1><div class="profile-distance">${km.toFixed(2)} <span>km</span></div></div></div>
+    <div class="profile-head"><span class="profile-symbol">${homeIcon('path')}</span>
+      <div><h1>Run Atlas</h1><div class="profile-distance">${km.toFixed(2)} <span>km</span></div></div></div>
     <dl><div><dt>Runs</dt><dd>${runs.length}</dd></div><div><dt>Avg pace</dt><dd>${km?clock(time/km):'—'}<span>/km</span></dd></div>
       <div><dt>Time</dt><dd>${(time/3600).toFixed(1)}<span> h</span></dd></div></dl>
     <div class="profile-latest"><span>${latest ? 'Latest activity' : 'Original export'}${places ? ' · '+places+(places===1?' city':' cities'):''}</span>
@@ -120,42 +120,91 @@ function homeProfile() {
   </section>`;
 }
 
-function homeLevel(km) { return km >= 15 ? 5 : km >= 10 ? 4 : km >= 5 ? 3 : km >= 3 ? 2 : km > 0 ? 1 : 0; }
-function homeLegend() {
-  return `<span class="heat-key">0 km ${[0,1,2,3,4,5].map(i=>`<i class="level-${i}"></i>`).join('')} 15+ km</span>`;
+function homeLevel(km,time) {
+  if (time && homeState.metric === 'time') {
+    return time >= 4500 ? 5 : time >= 2700 ? 4 : time >= 1800 ? 3 : time >= 900 ? 2 : 1;
+  }
+  return km >= 15 ? 5 : km >= 10 ? 4 : km >= 5 ? 3 : km >= 3 ? 2 : km > 0 ? 1 : 0;
+}
+function homeLegend(timed) {
+  const unit = timed ? 'min' : 'km';
+  const scale = timed ? ['0','<15','15–30','30–45','45–75','75+'] : ['0','<3','3–5','5–10','10–15','15+'];
+  return `<span class="heat-key">0 ${unit} ${scale.map((label,i)=>`<i class="level-${i}" title="${label} ${unit}"></i>`).join('')} ${scale.at(-1)} ${unit}</span>`;
 }
 
-function homeHeatmap(dated,days,years) {
-  const year = +homeState.year;
-  let grid;
-  if (!dated.length) {
-    grid = `<div class="sequence-grid">${[...runs].reverse().map(r =>
-      `<a class="level-${homeLevel(r.summary.dist)}" href="#data/${r.id}" title="${label(r)}" aria-label="${label(r)}"></a>`).join('')}</div>`;
-  } else {
-    const start = Date.UTC(year,0), end = Date.UTC(year+1,0), first = monday(start);
-    const columns = Math.ceil((end-first)/(7*oneDay));
-    const monthLabels = homeMonths.map((name,i)=>`<span style="grid-column:${1+Math.floor((Date.UTC(year,i)-first)/(7*oneDay))}/span 2">${name}</span>`);
-    let cells = '';
-    for (let n=first;n<end;n+=oneDay) {
-      const day=homeDay(n), list=days.get(day);
-      if (!list || n<start) { cells+=`<i class="${n<start?'blank':'level-0'}"></i>`;continue; }
-      const km = homeTotals(list).km, value = day+' · '+km.toFixed(2)+' km';
-      cells+=`<button data-day="${day}" class="level-${homeLevel(km)}" title="${value}" aria-label="${value}"></button>`;
-    }
-    grid = `<div class="heat-scroll"><div class="heat-frame" style="--cols:${columns}">
-      <div class="month-axis">${monthLabels.join('')}</div>
-      <div class="day-axis"><span>M</span><span>W</span><span>F</span></div><div class="day-grid">${cells}</div></div></div>`;
-  }
-  const list = dated.length ? dated.filter(r=>dayOf(r).startsWith(homeState.year)) : runs;
+const dayStamp = new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+function homeDaySummary(day,list) {
+  if (!list?.length) return 'No recorded runs';
   const {km,time} = homeTotals(list);
+  return `${dayStamp.format(new Date(day))} · ${list.length} ${list.length===1?'run':'runs'} · ${km.toFixed(2)} km · ${clock(time)} · ${clock(time/km)}/km`;
+}
+
+function homeHeatmap(dated,days,years,now) {
+  if (!dated.length) {
+    const {km,time} = homeTotals(runs);
+    return `<section class="home-card home-heat">
+      <div class="home-line"><h2>Activity heatmap</h2><span class="heat-sub">Distance per run</span></div>
+      <div class="sequence-grid">${[...runs].reverse().map(r =>
+        `<a class="level-${homeLevel(r.summary.dist)}" href="#data/${r.id}" title="${label(r)}" aria-label="${label(r)}"></a>`).join('')}</div>
+      <div class="heat-bottom">${homeLegend(false)}<span>${runs.length} runs · ${(time/3600).toFixed(1)} h · ${km.toFixed(1)} km</span></div>
+      <p class="home-note">Each square opens one activity. The daily calendar appears when dates are available.</p>
+    </section>`;
+  }
+  const timed = homeState.metric === 'time', recent = homeState.year === 'recent';
+  const year = +homeState.year, week = 7*oneDay;
+  // Keep a historical collection useful when no dated runs fall in the current window.
+  const latest = Date.parse([...days.keys()].sort().at(-1));
+  const today = monday(Date.parse(now));
+  const anchor = latest < today-11*week || latest >= today+week ? monday(latest) : today;
+  const start = recent ? anchor-11*week : Date.UTC(year,0);
+  const end = recent ? anchor+week : Date.UTC(year+1,0);
+  const first = monday(start), columns = Math.ceil((end-first)/week);
+  let monthLabels = '', cells = '', active = 0, latestDay = '';
+  const visible = [];
+  for (let n=first;n<end;n+=oneDay) {
+    if (n<start) { cells+='<i></i>';continue; }
+    const day=homeDay(n), list=days.get(day), number=+day.slice(-2);
+    if (recent ? n===start || (number<=7 && n===monday(n)) : number===1) {
+      const column=1+Math.floor((n-first)/week);
+      monthLabels+=`<span style="grid-column:${column}">${homeMonths[+day.slice(5,7)-1]}</span>`;
+    }
+    const stamp = recent ? number : '';
+    const current = day===now ? 'aria-current="date"' : '';
+    if (!list) {
+      cells+=`<i class="${day>now?'upcoming':'level-0'}" ${current} title="${day}${day>now?'':' · No recorded runs'}">${stamp}</i>`;
+      continue;
+    }
+    active++;
+    latestDay=day;
+    visible.push(...list);
+    const {km,time} = homeTotals(list), summary=homeDaySummary(day,list);
+    cells+=`<button data-day="${day}" aria-controls="recent-runs" aria-pressed="${day===homeState.day}" ${current}
+      class="level-${homeLevel(km,time)}" aria-label="${summary} · ${day.slice(0,4)}">${stamp}</button>`;
+  }
+  const {km,time} = homeTotals(visible);
+  const undated = runs.length-dated.length;
+  const selected = homeState.day && Date.parse(homeState.day)>=start && Date.parse(homeState.day)<end ? homeState.day : latestDay;
   return `<section class="home-card home-heat">
     <div class="home-line"><h2>Activity heatmap</h2>
-      ${dated.length ? `<select id="heat-year" aria-label="Heatmap year">${years.map(y=>option(y,y,homeState.year)).join('')}</select>` :
-      '<span class="heat-sub">Distance per run</span>'}</div>
-    ${grid}
-    <div class="heat-bottom">${homeLegend()}<span>${list.length} runs &nbsp; · &nbsp; ${(time/3600).toFixed(1)} h &nbsp; · &nbsp; ${km.toFixed(1)} km</span></div>
-    <p class="home-note">${dated.length ? `Calendar totals use ${dated.length} of ${runs.length} runs with dates. Select a highlighted day to see its runs.` :
-      'Each square opens one activity. Garmin dates appear only for public runs.'}</p>
+      <div class="heat-controls">
+        <div class="heat-switch" role="group" aria-label="Color by">
+          <button data-heat="distance" aria-pressed="${!timed}">Distance</button><button data-heat="time" aria-pressed="${timed}">Time</button>
+        </div>
+        <select id="heat-year" aria-label="Heatmap period">${option('recent','12 weeks',homeState.year)}${years.map(y=>option(y,y,homeState.year)).join('')}</select>
+      </div>
+    </div>
+    <div class="heat-totals"><b>${active} active ${active===1?'day':'days'}</b><span>${visible.length} ${visible.length===1?'run':'runs'}</span>
+      <span>${km.toFixed(1)} km</span><span>${(time/3600).toFixed(1)} h</span></div>
+    <div class="heat-scroll"><div class="heat-frame ${recent?'recent':'annual'}" style="--cols:${columns}">
+      <div class="month-axis">${monthLabels}</div>
+      <div class="day-axis">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(name=>`<span>${name}</span>`).join('')}</div>
+      <div class="day-grid" role="group" aria-label="Daily ${timed?'running time':'distance'} from ${homeDay(start)} to ${homeDay(end-oneDay)}. Use arrow keys to explore active days.">${cells}</div>
+    </div></div>
+    <div class="heat-bottom">
+      <span id="day-detail">${homeDaySummary(selected,days.get(selected))}</span>
+      ${homeLegend(timed)}
+    </div>
+    <p class="home-note">Select a highlighted day to see its runs.${undated?` ${undated} undated ${undated===1?'run is':'runs are'} excluded.`:''}</p>
   </section>`;
 }
 
@@ -166,7 +215,7 @@ function homeCalendar(days) {
   let cells = '<i></i>'.repeat((start-monday(start))/oneDay);
   for(let n=start;n<end;n+=oneDay) {
     const day = homeDay(n), items=days.get(day), index=+day.slice(-2);
-    cells += items ? `<button data-day="${day}" aria-label="${day} · ${items.length} runs">${index}</button>` : `<span>${index}</span>`;
+    cells += items ? `<button data-day="${day}" aria-controls="recent-runs" aria-pressed="${day===homeState.day}" aria-label="${homeDaySummary(day,items)}">${index}</button>` : `<span>${index}</span>`;
   }
   return `<section class="home-card home-calendar"><div class="home-line"><h2>${homeMonths[month-1]} ${year}</h2>
     <div><button id="month-prev" aria-label="Previous month">‹</button><button id="month-next" aria-label="Next month">›</button></div></div>
@@ -176,17 +225,25 @@ function homeCalendar(days) {
 function homeList() {
   const area = document.getElementById('recent-runs');
   const page = 8, {minimum,day} = homeState;
-  const items = runs.filter(r=>(!day||dayOf(r)===day) && r.summary.dist>=minimum);
+  for (const btn of main.querySelectorAll('[data-day]')) btn.setAttribute('aria-pressed',String(btn.dataset.day===day));
+  const highlighted = main.querySelector('.day-grid [aria-pressed=true]') || main.querySelector('.day-grid button:last-of-type');
+  if (highlighted) {
+    const preview = highlighted.dataset.day;
+    document.getElementById('day-detail').textContent = homeDaySummary(preview,runs.filter(r=>dayOf(r)===preview));
+  }
+  const byDay = day ? runs.filter(r=>dayOf(r)===day) : runs;
+  const items = byDay.filter(r=>r.summary.dist>=minimum);
   if (homeState.offset>=items.length) homeState.offset=0;
   const from = homeState.offset, visible=items.slice(from,from+page);
   area.innerHTML=`<div class="home-line"><h2>Run log</h2><a href="#data">All data →</a></div>
+    ${day?`<p class="home-note">${homeDaySummary(day,byDay)}</p>`:''}
     <div class="home-list-tools">
       <div class="distance-switch" role="group" aria-label="Minimum distance">
       ${[0,5,10,21].map(n=>`<button data-km="${n}" aria-pressed="${n===minimum}">${n?n+' km+':'All'}</button>`).join('')}</div>
       ${day?`<button id="clear-day" aria-label="Show all dates">${day} ×</button>`:`<small>${items.length} runs</small>`}
     </div>
     ${visible.length?`<table><thead><tr><th>Activity</th><th>km</th><th>Time</th><th>Pace /km</th><th class="wide">spm</th></tr></thead>
-    <tbody>${visible.map(r=>`<tr><th scope="row"><a href="#data/${r.id}">${label(r)} ↗</a></th><td>${r.summary.dist.toFixed(2)}</td>
+    <tbody>${visible.map(r=>`<tr><th scope="row"><a href="#data/${r.id}">${sportIcon(r)}<span class="home-run-label">${label(r)} ↗</span></a></th><td>${r.summary.dist.toFixed(2)}</td>
       <td>${clock(r.summary.time)}</td><td>${clock(pace(r.summary))}</td><td class="wide">${measureRun(r,'cad')}</td></tr>`).join('')}</tbody>
     </table>`:'<p class="home-note">No runs match these filters.</p>'}
     ${items.length>page?`<div class="home-pager"><span>${from+1}–${from+visible.length} of ${items.length}</span>
@@ -196,7 +253,10 @@ function homeList() {
     area.querySelector('[aria-pressed=true]').focus({preventScroll:true});
   };
   const clear=area.querySelector('#clear-day');
-  if(clear) clear.onclick=()=>{homeState.day='';homeState.offset=0;homeList()};
+  if(clear) clear.onclick=()=>{
+    homeState.day='';homeState.offset=0;homeList();
+    area.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  };
   for (const [id,n] of [['home-prev',-1],['home-next',1]]) {
     const button=document.getElementById(id);
     if(button) button.onclick=()=>{homeState.offset+=page*n;homeList();area.scrollIntoView({block:'start'})};
@@ -213,13 +273,14 @@ function showHome() {
   }
   const ordered=[...days.keys()].sort().reverse();
   const years=[...new Set(ordered.map(day=>day.slice(0,4)))];
-  if(!years.includes(homeState.year)) homeState.year=years[0] || '';
+  const now=homeToday();
+  if(!years.includes(homeState.year)) homeState.year='recent';
   if(!homeState.month) homeState.month=ordered[0]?.slice(0,7)||'';
   if(!days.has(homeState.day)) homeState.day='';
   main.innerHTML=`<div class="home-layout">
     <div class="home-left">
-      <div class="home-stats">${homePeriods(dated,days,homeToday())}</div>
-      <div id="home-heat">${homeHeatmap(dated,days,years)}</div>
+      <div class="home-stats">${homePeriods(dated,days,now)}</div>
+      <div id="home-heat">${homeHeatmap(dated,days,years,now)}</div>
       <section class="home-card" id="recent-runs"></section>
     </div>
     <div class="home-right">
@@ -233,18 +294,60 @@ function showHome() {
   </div><p class="home-note" role="status" id="sync-state">${syncStatus}</p>`;
   homeList();
   const heat=document.getElementById('home-heat'), cal=document.getElementById('home-month');
-  function bindDates() {
+  function bindDates(reveal=false) {
     for (const btn of main.querySelectorAll('[data-day]')) btn.onclick=()=>{
       Object.assign(homeState,{day:btn.dataset.day,minimum:0,offset:0});
       homeList();
       const list=document.getElementById('recent-runs');
       list.scrollIntoView({block:'start'});list.querySelector('tbody a')?.focus({preventScroll:true});
     };
+    const scroll=heat.querySelector('.heat-scroll');
+    const detail=heat.querySelector('#day-detail');
+    const buttons=[...heat.querySelectorAll('.day-grid button')];
+    const current=()=>buttons.find(b=>b.dataset.day===homeState.day) || buttons.at(-1);
+    function preview(btn) {
+      if(!btn) return;
+      detail.textContent=homeDaySummary(btn.dataset.day,days.get(btn.dataset.day));
+    }
+    if(scroll && buttons.length) {
+      const active=current();
+      if(reveal) scroll.scrollLeft=active.offsetLeft-scroll.clientWidth*.7;
+      scroll.onmouseleave=()=>preview(scroll.querySelector('button:focus') || current());
+      scroll.onfocusout=()=>preview(current());
+      for (const [index,btn] of buttons.entries()) {
+        btn.tabIndex=btn===active ? 0 : -1;
+        btn.onmouseenter=()=>preview(btn);
+        btn.onfocus=()=>{
+          preview(btn);
+          for(const button of buttons) button.tabIndex=button===btn ? 0 : -1;
+        };
+        btn.onkeydown=e=>{
+          const jump={ArrowUp:-1,ArrowDown:1,ArrowLeft:-7,ArrowRight:7}[e.key];
+          if(!jump && !['Home','End'].includes(e.key)) return;
+          e.preventDefault();
+          let target=e.key==='Home'?buttons[0]:buttons.at(-1);
+          if(jump) {
+            const day=homeDay(Date.parse(btn.dataset.day)+jump*oneDay);
+            target=buttons.find(b=>b.dataset.day===day) || buttons[index+Math.sign(jump)];
+          }
+          target?.focus();
+        };
+      }
+    }
     const select=document.getElementById('heat-year');
     if(select) select.onchange=()=>{
       homeState.year=select.value;
-      heat.innerHTML=homeHeatmap(dated,days,years);bindDates();
+      homeState.day='';
+      homeList();
+      heat.innerHTML=homeHeatmap(dated,days,years,now);bindDates(true);
       document.getElementById('heat-year').focus({preventScroll:true});
+    };
+    for(const button of heat.querySelectorAll('[data-heat]')) button.onclick=()=>{
+      homeState.metric=button.dataset.heat;
+      const offset=scroll.scrollLeft;
+      heat.innerHTML=homeHeatmap(dated,days,years,now);bindDates();
+      heat.querySelector('.heat-scroll').scrollLeft=offset;
+      heat.querySelector('[data-heat][aria-pressed=true]').focus({preventScroll:true});
     };
     for(const [id,delta] of [['month-prev',-1],['month-next',1]]) {
       const button=document.getElementById(id);
@@ -255,8 +358,6 @@ function showHome() {
       };
     }
   }
-  bindDates();
-  const scroll=heat.querySelector('.heat-scroll');
-  if(scroll) scroll.scrollLeft=Math.max(0,(heat.querySelector('button[data-day]:last-of-type')?.offsetLeft||0)-scroll.clientWidth*.7);
+  bindDates(true);
   stopJourney=mountJourney(document.getElementById('journey-card'),runs,location.hash.split('/')[1]);
 }

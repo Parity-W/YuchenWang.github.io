@@ -1,7 +1,8 @@
-"""Limit Garmin public metadata to known cities and endpoint-redacted route segments."""
-import datetime as dt
-import math
+"""Resolve approved city labels locally without returning any Garmin coordinates."""
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
 
 CITIES = frozenset((
     "Hong Kong", "Shenzhen", "Guangzhou", "Macau", "Zhuhai", "Beijing", "Shanghai",
@@ -31,9 +32,38 @@ def public(row):
             and ("typeId" not in rule or type(rule["typeId"]) is int and rule["typeId"] == 1))
 
 
-def city(row):
-    """Resolve locally. Never return an arbitrary Garmin label or send a geocoding request."""
-    if not public(row):
+def restricted(row):
+    rule = row.get("privacy") if isinstance(row, dict) else None
+    return isinstance(rule, dict) and rule.get("typeKey") in ("private", "subscribers", "groups")
+
+
+@lru_cache(maxsize=1)
+def _land():
+    # Existing government district polygons in the Share guide's local grid.
+    path = Path(__file__).resolve().parents[1] / "run" / "hong-kong.json"
+    return json.loads(path.read_text("utf8"))["land"]
+
+
+def _hong_kong(lon, lat):
+    if not (113.8 <= lon <= 114.5 and 22.13 <= lat <= 22.57):
+        return False
+    x, y = (lon - 113.8) * 10300, (22.57 - lat) * 11100
+    for ring in _land():
+        inside = False
+        x1, y1 = ring[-2:]
+        for i in range(0, len(ring), 2):
+            x2, y2 = ring[i:i+2]
+            if (y1 > y) != (y2 > y) and x < (x2-x1) * (y-y1) / (y2-y1) + x1:
+                inside = not inside
+            x1, y1 = x2, y2
+        if inside:
+            return True
+    return False
+
+
+def city(row, *, approved=False):
+    """Only return known city names, never free text, addresses or GPS."""
+    if not (public(row) or (approved and restricted(row))):
         return None
     name = row.get("locationName")
     tokens = re.split("[,，]", name.casefold()) if isinstance(name, str) else []
@@ -43,156 +73,20 @@ def city(row):
         return None
     named = next(iter(matches), None)
     lon, lat = row.get("startLongitude"), row.get("startLatitude")
-    if lon is None and lat is None:
+    if lon is None or lat is None or lon == lat == 0:
         return named
     if (type(lon) not in (int, float) or type(lat) not in (int, float)
-            or not -180 <= lon <= 180 or not -90 <= lat <= 90 or (lon == lat == 0)):
+            or not -180 <= lon <= 180 or not -90 <= lat <= 90):
         return None
-    # Conservative core areas. Leave a gap at the Hong Kong / Shenzhen border.
     inferred = None
-    if (113.85 <= lon <= 114.39 and 22.19 <= lat <= 22.42
-            or 114.12 <= lon <= 114.30 and 22.42 < lat <= 22.49):
+    if _hong_kong(lon, lat):
         inferred = "Hong Kong"
-    elif 113.87 <= lon <= 114.23 and 22.535 <= lat <= 22.68:
+    elif 113.87 <= lon <= 114.23 and 22.55 <= lat <= 22.68:
+        inferred = "Shenzhen"
+    elif 114.03 <= lon <= 114.12 and 22.535 <= lat < 22.55:
         inferred = "Shenzhen"
     elif 113.23 <= lon <= 113.44 and 23.05 <= lat <= 23.23:
         inferred = "Guangzhou"
     if named and inferred and named != inferred:
         return None
     return named or inferred
-
-
-# Keep a margin beyond the 500 m minimum for spherical distance approximations.
-_BUFFER = 510
-_MAX_POINTS = 512
-_MAX_EDGE = 400
-
-
-def _position(record):
-    if not isinstance(record, dict):
-        return None
-    x, y = record.get("position_long"), record.get("position_lat")
-    # SDK Record coordinates are signed semicircles, unlike activity summaries.
-    if (type(x) is not int or type(y) is not int or not -(2**31) <= x < 2**31 - 1
-            or abs(y) > 2**30 or x == y == 0):
-        return None
-    return x * 180 / 2**31, y * 180 / 2**31
-
-
-def _metres(a, b):
-    dx = math.radians(b[0] - a[0])
-    dy = math.radians(b[1] - a[1])
-    h = math.sin(dy / 2)**2 + math.cos(math.radians(a[1])) * math.cos(
-        math.radians(b[1])) * math.sin(dx / 2)**2
-    return 12_742_000 * math.asin(min(1, math.sqrt(h)))
-
-
-def _continuous(previous, current, length):
-    if length > 200:
-        return False
-    a, b = previous.get("timestamp"), current.get("timestamp")
-    if a is None and b is None:
-        return True
-    if isinstance(a, dt.datetime) and isinstance(b, dt.datetime) and a.tzinfo == b.tzinfo:
-        seconds = (b - a).total_seconds()
-    elif type(a) in (float, int) and type(b) in (float, int):
-        seconds = b - a
-    else:
-        return False
-    return 0 < seconds <= 60 and length <= 14 * seconds + 10
-
-
-def _degrees(cell):
-    return cell[0] / 1000, cell[1] / 1000
-
-
-def _edge_ok(left, right, endpoints=()):
-    if left == right or abs(left[0] - right[0]) > 180000:
-        return False
-    a, b = _degrees(left), _degrees(right)
-    length = _metres(a, b)
-    # Triangle inequality protects the whole line, including chords after thinning.
-    return length <= _MAX_EDGE and all(
-        _metres(a, p) + _metres(b, p) >= 2 * _BUFFER + length for p in endpoints)
-
-
-def valid_route(value):
-    """Validate the public wire format. Only the original FIT can verify redaction."""
-    if not isinstance(value, list):
-        return False
-    count = 0
-    for segment in value:
-        if not isinstance(segment, list) or not 2 <= len(segment) <= _MAX_POINTS - count:
-            return False
-        count += len(segment)
-        for i, cell in enumerate(segment):
-            if (not isinstance(cell, list) or len(cell) != 2
-                    or any(type(v) is not int for v in cell)
-                    or abs(cell[0]) > 180000 or abs(cell[1]) > 90000 or cell == [0, 0]
-                    or i and not _edge_ok(segment[i-1], cell)):
-                return False
-    return True
-
-
-def _bounded(segments, endpoints):
-    # Never merge separate segments, or cut corners through either hidden area.
-    excess = sum(map(len, segments)) - _MAX_POINTS
-    while excess > 0:
-        before = excess
-        for n, segment in enumerate(segments):
-            kept = [segment[0]]
-            for i in range(1, len(segment)-1):
-                # At most every other point per pass, including on tight loops.
-                if i % 2 and excess and _edge_ok(kept[-1], segment[i+1], endpoints):
-                    excess -= 1
-                else:
-                    kept.append(segment[i])
-            segments[n] = kept + [segment[-1]]
-        if excess == before:
-            return []
-    return segments
-
-
-def generalized_route(records):
-    """For public activities only. Return segments of integer [lon, lat] thousandths."""
-    if not isinstance(records, (list, tuple)) or len(records) < 3:
-        return []
-    endpoints = (_position(records[0]), _position(records[-1]))
-    if None in endpoints:
-        return []
-    # Track distance only on continuous stretches. Gaps contribute no mileage.
-    samples = []
-    total, previous = 0, None
-    for i, record in enumerate(records):
-        point = _position(record)
-        if point is not None and previous is not None:
-            step = _metres(previous, point)
-            if _continuous(records[i-1], record, step):
-                total += step
-            else:
-                samples.append(None)
-        samples.append((point, total) if point is not None else None)
-        previous = point
-    if total <= 2 * _BUFFER or samples[1] is None or samples[-2] is None:
-        return []
-
-    segments, segment = [], []
-    for sample in samples:
-        if sample is None:
-            segment = []
-            continue
-        point, distance = sample
-        cell = [round(v * 1000) for v in point]
-        if (min(distance, total-distance) < _BUFFER or cell == [0, 0]
-                or any(_metres(position, end) < _BUFFER
-                       for end in endpoints for position in (point, _degrees(cell)))):
-            segment = []
-            continue
-        if segment and segment[-1] == cell:
-            continue
-        if segment and not _edge_ok(segment[-1], cell, endpoints):
-            segment = []
-        segment.append(cell)
-        if len(segment) == 2:
-            segments.append(segment)
-    return _bounded(segments, endpoints)
