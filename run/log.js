@@ -154,7 +154,7 @@ function showLog() {
   const synced = runs.filter(r => r.synced).length;
   const sports = Object.keys(runSports).filter(key => runs.some(r => r.sport===key));
   const treadmill = runs.filter(r=>r.sport==='treadmill').length;
-  if(!sports.includes(logState.sport)) logState.sport='';
+  if(logState.sport && !sports.includes(logState.sport)) sports.push(logState.sport);
   main.innerHTML = `<div class="log-heading">
     <h1>Training log</h1>
     <div class="log-actions"><span id="feed-count">${completeHistory ? synced+' Garmin · '+treadmill+' treadmill' : (synced ? synced+' Garmin · ' : '')+training.activities.length+' archived'}</span>
@@ -201,6 +201,11 @@ function showLog() {
         <button id="dates">Export dates</button>
       </details>
     </section>`;
+  // The query describes the initial selection. Let explicit filter edits take over.
+  const clearQuery = () => {
+    if(location.hash.startsWith('#data?')) history.replaceState(null,'','#data');
+  };
+  document.querySelector('.log-controls').addEventListener('input', clearQuery);
   const search = document.getElementById('search-log');
   document.getElementById('skip-chart').onclick = () => search.focus();
   search.value = logState.query;
@@ -218,6 +223,7 @@ function showLog() {
     };
   }
   document.getElementById('reset-filters').onclick = () => {
+    clearQuery();
     Object.assign(logState,logDefaults);
     showLog();
     document.getElementById('search-log').focus({preventScroll:true});

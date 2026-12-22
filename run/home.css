@@ -176,6 +176,7 @@ a.period-note { color: var(--accent); font-weight: 600; }
   #recent-runs :is(td,th):not(:last-child) { padding-right: .26rem; }
   #recent-runs th:first-child { width: 44%; }
   #recent-runs th a { gap: .28rem; line-height: 1.36; }
+  #recent-runs th a:has(.sport-belt) { flex-direction: column; align-items: start; }
 }
 @media (max-width: 370px) {
   .period { padding: 10px; }

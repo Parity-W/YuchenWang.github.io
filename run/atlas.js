@@ -341,7 +341,13 @@ function showAnalysis() {
 
 // The combined Data tab accepts old log, session and split bookmarks.
 function render() {
-  const [name, id] = location.hash.slice(1).split('/');
+  const [path,params] = location.hash.slice(1).split('?');
+  const [name, id] = path.split('/');
+  if (name==='data' && !id && params) {
+    const link=new URLSearchParams(params), city=link.get('city');
+    if(city && Object.hasOwn(cityCenters,city)) Object.assign(logState,logDefaults,{query:city});
+    if(link.get('type')==='treadmill') Object.assign(logState,logDefaults,{sport:'treadmill'});
+  }
   if (name === 'content') return main.focus();
   if (main.dataset.view === 'home') leaveHome();
   const views = {home:showHome, data:showLog, analysis:showAnalysis, share:showRoutes};

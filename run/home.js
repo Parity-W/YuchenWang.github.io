@@ -116,7 +116,7 @@ function homeProfile() {
     <dl><div><dt>Runs</dt><dd>${runs.length}</dd></div><div><dt>Avg pace</dt><dd>${km?clock(time/km):'—'}<span>/km</span></dd></div>
       <div><dt>Time</dt><dd>${(time/3600).toFixed(1)}<span> h</span></dd></div></dl>
     <div class="profile-latest"><span>${latest ? 'Latest activity' : 'Original export'}${places ? ' · '+places+(places===1?' city':' cities'):''}</span>
-      <a href="#data${latest ? '/'+latest.id : ''}">${latest ? label(latest) : 'Explore the archive'} ↗</a></div>
+      <a href="#data${latest ? '/'+latest.id : ''}">${latest ? (latest.sport==='treadmill'?'Treadmill · ':'')+label(latest) : 'Explore the archive'} ↗</a></div>
   </section>`;
 }
 
@@ -136,7 +136,8 @@ const dayStamp = new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',
 function homeDaySummary(day,list) {
   if (!list?.length) return 'No recorded runs';
   const {km,time} = homeTotals(list);
-  return `${dayStamp.format(new Date(day))} · ${list.length} ${list.length===1?'run':'runs'} · ${km.toFixed(2)} km · ${clock(time)} · ${clock(time/km)}/km`;
+  const indoor = list.filter(r=>r.sport==='treadmill').length;
+  return `${dayStamp.format(new Date(day))} · ${list.length} ${list.length===1?'run':'runs'}${indoor?' ('+indoor+' treadmill)':''} · ${km.toFixed(2)} km · ${clock(time)} · ${clock(time/km)}/km`;
 }
 
 function homeHeatmap(dated,days,years,now) {
@@ -359,5 +360,5 @@ function showHome() {
     }
   }
   bindDates(true);
-  stopJourney=mountJourney(document.getElementById('journey-card'),runs,location.hash.split('/')[1]);
+  stopJourney=mountJourney(document.getElementById('journey-card'),runs);
 }

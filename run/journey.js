@@ -1,13 +1,13 @@
 'use strict';
 
-// Both coast layers are local. No map tile or geocoding provider sees the route.
+// The map only draws fixed city centers on local coastline data.
 let journeyCoast;
 function cityTour(list) {
   const places = new Map();
   for (const r of [...list].reverse()) {
     if(!r.city) continue;
     const name = r.city;
-    if(!places.has(name)) places.set(name,{name, center:cityCenters[name], km:0, count:0, tracks:[]});
+    if(!places.has(name)) places.set(name,{name, center:cityCenters[name], km:0, count:0});
     const place = places.get(name);
     place.km += r.summary.dist;
     place.count++;
@@ -15,24 +15,12 @@ function cityTour(list) {
   return [...places.values()];
 }
 
-// The planning catalog is kept separate from personal activity geometry.
-function guideTour(data) {
-  return ['South Lantau','Lung Mun','Hok Tau','Pak Tam','High Junk Peak','Pottinger Peak'].map(name=>{
-    const route=data.routes.find(r=>r.name===name+' Country Trail');
-    if(!route?.paths) return null;
-    const lines=route.paths.map(path=>{
-      const out=[];
-      for(let i=0;i<path.length;i+=2) out.push([113.8+path[i]/10300,22.57-path[i+1]/11100]);
-      return out;
-    });
-    const km=route.m[0]/1000;
-    return {name,km,center:lines[0][0],tracks:[{name:route.name,km,lines}]};
-  }).filter(Boolean);
-}
-
-function mountJourney(host, list, requested) {
+function mountJourney(host, list) {
   const groups = cityTour(list);
-  const guide = !groups.length;
+  if(!groups.length) {
+    host.innerHTML='<h2>Journey map</h2><p class="home-note">Cities appear here when Garmin supplies a location.</p>';
+    return;
+  }
   let disposed=false, cancel=()=>{};
   host.innerHTML='<h2>Journey map</h2><p class="home-note">Loading the map…</p>';
   async function setup() {
@@ -42,14 +30,9 @@ function mountJourney(host, list, requested) {
       return result.json();
     };
     journeyCoast ??= get('coast.json');
-    const [coast,catalog] = await Promise.all([journeyCoast, guide ? routeData || get('hong-kong.json') : null]);
+    const coast=await journeyCoast;
     if(disposed || !host.isConnected) return;
-    if(guide) {
-      routeData ??= catalog;
-      groups.push(...guideTour(catalog));
-    }
-    if(!groups.length) throw Error('No map locations');
-    cancel=drawJourney(host,coast,groups,guide,requested);
+    cancel=drawJourney(host,coast,groups);
   }
   setup().catch(()=>{
     journeyCoast=undefined;
@@ -137,12 +120,9 @@ function journeyArc(a,b) {
   });
 }
 
-function drawJourney(host,coast,groups,guide,requested) {
-  const locations=groups.filter(g=>g.center);
-  const heading=guide?'Hong Kong trails':'Journey map';
-  const desired=requested ? groups.findIndex(g=>g.tracks.some(t=>t.run?.id===requested)) : -1;
-  let selected=desired>=0?desired:locations.length>1?-1:0;
-  let track=desired>=0?groups[desired].tracks.findIndex(t=>t.run?.id===requested):0;
+function drawJourney(host,coast,groups) {
+  const heading='Journey map';
+  let selected=groups.length>1?-1:0;
   let frame,origin,passed=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let geometry,paths=[],dots=[],tour,sequence=[],duration,focus=-1,active=true;
   host.innerHTML=`<div class="home-line">
@@ -154,13 +134,13 @@ function drawJourney(host,coast,groups,guide,requested) {
     </div></div>
     <div class="journey-wrap"><canvas class="journey" role="img" aria-label="${heading}"></canvas></div>
     <div class="journey-choices" role="group" aria-label="Map locations">
-      ${locations.length>1?'<button data-place="-1">All</button>':''}
+      ${groups.length>1?'<button data-place="-1">All</button>':''}
       ${groups.map((g,i)=>`<button data-place="${i}">${g.name}</button>`).join('')}
     </div>
     <div class="journey-landmark"></div>
-    <div class="journey-foot"><span>${guide?'Route guide · not activity GPS':'City centers only · GPS private'}</span>
+    <div class="journey-foot"><span>City centers only · GPS private</span>
     <details><summary>Map info</summary>
-      <p>${guide?'An illustrated tour of public trails from the Share guide.':'Markers show city centers. Lines connect cities for illustration. Individual routes stay private.'}
+      <p>Markers show city centers. Lines connect cities for illustration. Runs without a verified city still count toward training totals.
       Made with <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Hong Kong coastline © HKSAR Government,
       <a href="https://data.gov.hk/en-data/dataset/hk-censtatd-census_geo-2021-population-census-by-dcd">C&amp;SD</a>.</p>
     </details></div>`;
@@ -175,33 +155,23 @@ function drawJourney(host,coast,groups,guide,requested) {
     pause.setAttribute('aria-label',pause.title);
     for(const b of buttons) b.setAttribute('aria-pressed',+b.dataset.place===selected);
   }
-  function showInfo(group,item) {
-    const title=item?item.name:group.name;
-    const link=item?.run?'#data/'+item.run.id:guide?'#share':'#data';
-    const nav=selected>=0&&group.tracks.length>1;
-    info.innerHTML=`<a href="${link}">${title} ↗<small>${(item||group).km.toFixed(2)} km${group.count?' · '+group.count+(group.count===1?' run':' runs'):''}</small></a>
-      ${nav?'<div><button aria-label="Previous route">‹</button><button aria-label="Next route">›</button></div>':''}`;
-    for(const [i,b] of info.querySelectorAll('button').entries()) b.onclick=()=>{
-      track=(track+(i?1:-1)+group.tracks.length)%group.tracks.length;start();
-      info.querySelectorAll('button')[i].focus({preventScroll:true});
-    };
+  function showInfo(group) {
+    info.innerHTML=`<a href="#data?city=${encodeURIComponent(group.name)}">${group.name} ↗<small>${group.km.toFixed(2)} km · ${group.count} ${group.count===1?'run':'runs'}</small></a>`;
   }
   function layout() {
     if(!canvas.clientWidth||!canvas.clientHeight) return;
-    const group=groups[selected], item=group?.tracks[track];
     tour=selected===-1;
-    sequence=tour?locations:[group];
-    const coords=tour?locations.map(g=>g.center):item?item.lines.flat():[group.center];
+    sequence=tour?groups:[groups[selected]];
+    const coords=sequence.map(g=>g.center);
     const [lon,lat]=coords[0];
     const bounds=coords.length===1?[[lon-.13,lat-.09],[lon+.13,lat+.09]]:coords;
     geometry=landLayer(canvas,coast,bounds);
     const {xy}=geometry;
-    dots=tour||!item?coords.map(xy):[];
-    paths=tour?dots.slice(1).map((b,i)=>journeyLine([journeyArc(dots[i],b)])):
-      item?[journeyLine(item.lines.map(line=>line.map(xy)))]:[];
-    duration=tour?Math.max(1,paths.length)*1950:5200;
+    dots=coords.map(xy);
+    paths=dots.slice(1).map((b,i)=>journeyLine([journeyArc(dots[i],b)]));
+    duration=Math.max(1,paths.length)*1950;
     focus=-1;
-    if(!tour) showInfo(group,item);
+    if(!tour) showInfo(sequence[0]);
     state();
   }
 
@@ -221,12 +191,12 @@ function drawJourney(host,coast,groups,guide,requested) {
     for(const [i,path] of paths.entries()) {
       const length=path.total;
       const f=Math.max(0,Math.min(1,(progress-i)*1.16));
-      traceJourney(c,path,length,tour?'#236c552e':'#99bfa8',tour?1.4:3);
+      traceJourney(c,path,length,'#236c552e',1.4);
       if(f===0) continue;
       const n=f*length;
-      traceJourney(c,path,n,'#12604c',tour?2:4);
+      traceJourney(c,path,n,'#12604c',2);
       if(f<1) {
-        traceJourney(c,path,n,'#62bf74',tour?3:4,Math.max(0,n-32));
+        traceJourney(c,path,n,'#62bf74',3,Math.max(0,n-32));
         head=traceJourney(c,path,n,'#efffb0',2,Math.max(0,n-13));
       }
     }
@@ -236,12 +206,14 @@ function drawJourney(host,coast,groups,guide,requested) {
         focus=stop;showInfo(g);
         for(const b of buttons) b.classList.toggle('visiting',groups[+b.dataset.place]===g);
       }
-      dot(x,y,17+Math.sin(t/230)*3,'#0d684030');
+      const pulse=(t%1900)/1900;
+      dot(x,y,16+pulse*27,'rgba(13,104,64,'+(.22*(1-pulse))+')');
+      dot(x,y,16+Math.sin(t/230)*2,'#0d684030');
       dots.forEach(([px,py],i)=>{
         dot(px,py,10.5,'#134b42');
         dot(px,py,9,i===stop?'#dcf29b':'#f7faf0');
         c.fillStyle='#133f38';c.font='bold 11px system-ui';c.textAlign='center';
-        c.fillText(String(i+1),px,py+3.7);
+        c.fillText(String(tour?i+1:selected+1),px,py+3.7);
       });
       const tag=g.name+'  '+g.km.toFixed(1)+' km';
       c.font='600 12px system-ui';
@@ -271,11 +243,11 @@ function drawJourney(host,coast,groups,guide,requested) {
     for(const b of buttons) b.classList.remove('visiting');
     layout();passed=paused?duration:0;paint(passed);play();
   }
-  for(const b of buttons) b.onclick=()=>{selected=+b.dataset.place;track=0;start()};
+  for(const b of buttons) b.onclick=()=>{selected=+b.dataset.place;start()};
   canvas.onclick=e=>{
     if(!tour) return;
     const i=dots.findIndex(([x,y])=>Math.hypot(e.offsetX-x,e.offsetY-y)<20);
-    if(i>=0) {selected=groups.indexOf(locations[i]);track=0;start()}
+    if(i>=0) {selected=i;start()}
   };
   pause.onclick=()=>{paused=!paused;play()};
   get('.replay-map').onclick=()=>{paused=false;start()};
@@ -301,7 +273,6 @@ function drawJourney(host,coast,groups,guide,requested) {
     play();
   });
   visibility.observe(canvas);
-  if(desired>=0) host.scrollIntoView({block:'center'});
   return ()=>{
     size.disconnect();visibility.disconnect();cancelAnimationFrame(frame);
     modal.onclose=null;modal.remove();
