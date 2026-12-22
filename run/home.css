@@ -169,6 +169,10 @@ a.period-note { color: var(--accent); font-weight: 600; }
 }
 @media (max-width: 505px) {
   .heat-controls { flex-basis: 100%; justify-content: space-between; }
+  .heat-frame.recent { min-width: 0; grid-template-columns: 28px minmax(0,1fr); font-size: .67rem; }
+  .recent .day-grid, .recent .month-axis { column-gap: 2px; }
+  .recent .day-grid > * { font-size: clamp(.65rem, 3.05vw, .76rem); height: 30px; }
+  .recent .month-axis span:last-child { justify-self: center; }
   .heat-switch button { padding-inline: .64rem; }
   .heat-totals { gap: .32rem; font-size: .75rem; }
   .heat-totals span { padding-left: .32rem; }
