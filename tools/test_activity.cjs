@@ -51,6 +51,16 @@ test('the map totals only verified cities and never creates tracks',()=>{
   assert.equal(app.cityTour(from(treadmill)).length,0);
 });
 
+test('nearby cities keep their actual centers and have distinct touch targets',()=>{
+  const points=[[140,180],[135,52],[138,178],[136,174]];
+  const badges=app.cityBadges(points,280,232);
+  assert.deepEqual(points,[[140,180],[135,52],[138,178],[136,174]]);
+  for (const [i,[x,y]] of badges.entries()){
+    assert.ok(x>=16 && x<=264 && y>=16 && y<=216);
+    for (const [bx,by] of badges.slice(0,i)) assert.ok(Math.hypot(x-bx,y-by)>=32);
+  }
+});
+
 test('every offline city has a fixed public marker',()=>{
   const grid=JSON.parse(fs.readFileSync(path.join(__dirname,'city_grid.json'),'utf8'));
   for(const city of Object.keys(grid)){

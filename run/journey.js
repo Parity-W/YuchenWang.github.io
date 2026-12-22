@@ -113,18 +113,48 @@ function traceJourney(c,path,to,color,width,from=0) {
 
 function journeyArc(a,b) {
   const dx=b[0]-a[0],dy=b[1]-a[1];
-  const rise=Math.min(30,Math.hypot(dx,dy)*.23);
+  const length=Math.hypot(dx,dy)||1;
+  const bend=Math.min(42,length*.25);
   return Array.from({length:51},(_,i)=>{
-    const t=i/50;
-    return [a[0]+t*dx,a[1]+t*dy-4*rise*t*(1-t)];
+    const t=i/50, offset=4*bend*t*(1-t)/length;
+    return [a[0]+t*dx+dy*offset,a[1]+t*dy-dx*offset];
   });
+}
+
+// Keep the city points georeferenced. Fan out only their numbered badges.
+function cityBadges(dots,width,height) {
+  const badges=dots.slice();
+  const remaining=new Set(dots.keys());
+  for (const first of remaining) {
+    const group=[first];
+    remaining.delete(first);
+    for (const i of group) {
+      const [x,y]=dots[i];
+      for(const j of remaining) {
+        if(Math.hypot(x-dots[j][0],y-dots[j][1])<32) {
+          group.push(j);
+          remaining.delete(j);
+        }
+      }
+    }
+    if(group.length===1) continue;
+    group.sort((a,b)=>dots[a][0]-dots[b][0]);
+    const step=Math.min(34,(width-40)/(group.length-1)), span=step*(group.length-1);
+    const center=group.reduce((total,i)=>total+dots[i][0],0)/group.length;
+    const left=Math.max(20,Math.min(width-20-span,center-span/2));
+    const ys=group.map(i=>dots[i][1]);
+    const bottom=Math.max(...ys);
+    const y=bottom+28<height-12 ? bottom+28 : Math.max(13,Math.min(...ys)-28);
+    group.forEach((i,j)=>{ badges[i]=[left+step*j,y]; });
+  }
+  return badges;
 }
 
 function drawJourney(host,coast,groups) {
   const heading='Journey map';
   let selected=groups.length>1?-1:0;
   let frame,origin,passed=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let geometry,paths=[],dots=[],tour,sequence=[],duration,focus=-1,active=true;
+  let geometry,paths=[],dots=[],badges=[],tour,sequence=[],duration,focus=-1,active=true;
   host.innerHTML=`<div class="home-line">
     <h2>${heading}</h2>
     <div class="map-actions">
@@ -170,6 +200,7 @@ function drawJourney(host,coast,groups) {
     geometry=landLayer(canvas,coast,bounds);
     const {xy}=geometry;
     dots=coords.map(xy);
+    badges=cityBadges(dots,geometry.w,geometry.h);
     paths=dots.slice(1).map((b,i)=>journeyLine([journeyArc(dots[i],b)]));
     duration=Math.max(1,paths.length)*1950;
     focus=-1;
@@ -211,7 +242,13 @@ function drawJourney(host,coast,groups) {
       const pulse=(t%1900)/1900;
       dot(x,y,16+pulse*27,'rgba(13,104,64,'+(.22*(1-pulse))+')');
       dot(x,y,16+Math.sin(t/230)*2,'#0d684030');
-      dots.forEach(([px,py],i)=>{
+      badges.forEach(([px,py],i)=>{
+        if (badges[i]!==dots[i]) {
+          const [cx,cy]=dots[i];
+          c.beginPath();c.moveTo(cx,cy);c.lineTo(px,py);
+          c.lineWidth=i===stop?2:1;c.strokeStyle=i===stop?'#134b42':'#498471';c.stroke();
+          dot(cx,cy,2.4,'#134b42');
+        }
         dot(px,py,10.5,'#134b42');
         dot(px,py,9,i===stop?'#dcf29b':'#f7faf0');
         c.fillStyle='#133f38';c.font='bold 11px system-ui';c.textAlign='center';
@@ -220,7 +257,7 @@ function drawJourney(host,coast,groups) {
       const tag=g.name+'  '+g.km.toFixed(1)+' km';
       c.font='600 12px system-ui';
       const width=c.measureText(tag).width+20,left=Math.min(w-width-6,Math.max(6,x-width/2));
-      const top=y<53?y+18:y-44;
+      const top=y<53?(badges[stop]!==dots[stop]?badges[stop][1]+15:y+18):y-44;
       c.beginPath();c.roundRect(left,top,width,25,12);c.fillStyle='#104a40';c.fill();
       c.fillStyle='#f1ffd3';c.fillText(tag,left+width/2,top+16.7);
     }
@@ -248,7 +285,7 @@ function drawJourney(host,coast,groups) {
   for(const b of buttons) b.onclick=()=>{selected=+b.dataset.place;start()};
   canvas.onclick=e=>{
     if(!tour) return;
-    const i=dots.findIndex(([x,y])=>Math.hypot(e.offsetX-x,e.offsetY-y)<20);
+    const i=badges.findIndex(([x,y])=>Math.hypot(e.offsetX-x,e.offsetY-y)<16);
     if(i>=0) {selected=i;start()}
   };
   pause.onclick=()=>{paused=!paused;play()};
