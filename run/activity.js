@@ -2,6 +2,7 @@
 
 // Public city centroids in longitude, latitude order. Never geocode a run in the browser.
 const cityCenters = {
+  ...regionalCenters,
   'Hong Kong':[114.17,22.32], Shenzhen:[114.06,22.54], Guangzhou:[113.26,23.13],
   Macau:[113.54,22.2], Zhuhai:[113.58,22.27], Beijing:[116.4,39.9], Shanghai:[121.47,31.23],
   Chengdu:[104.07,30.67], Hangzhou:[120.16,30.27], Nanjing:[118.8,32.06], Wuhan:[114.3,30.59],

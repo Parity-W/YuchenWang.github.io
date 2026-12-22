@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const app = vm.createContext({sum:values=>values.reduce((a,b)=>a+b,0), clock:String});
-for (const file of ['sport','activity','journey','home']) {
+for (const file of ['sport','cities','activity','journey','home']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,'..','run',file+'.js'),'utf8'),app);
 }
 const base = {date:'2026-11-01',sport:'run',dist:5,pace:290,laps:[],city:'Hong Kong'};
@@ -49,6 +49,17 @@ test('the map totals only verified cities and never creates tracks',()=>{
   assert.equal(groups[0].km,10);
   assert.deepEqual(Object.keys(groups[0]).sort(),['center','count','km','name']);
   assert.equal(app.cityTour(from(treadmill)).length,0);
+});
+
+test('every offline city has a fixed public marker',()=>{
+  const grid=JSON.parse(fs.readFileSync(path.join(__dirname,'city_grid.json'),'utf8'));
+  for(const city of Object.keys(grid)){
+    const place=app.cityTour(from({...base,city}))[0];
+    assert.equal(place.name,city);
+    assert.equal(place.center.length,2);
+    assert.ok(place.center.every(Number.isFinite));
+    assert.match(city,/^[A-Za-z' ()]+$/);
+  }
 });
 
 test('backfill keeps original synced links separate from historical links',()=>{

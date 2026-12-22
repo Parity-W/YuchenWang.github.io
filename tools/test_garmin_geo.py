@@ -1,6 +1,6 @@
 import unittest
 
-from garmin_geo import CITIES, city, public
+from garmin_geo import CITIES, NAMED_CITIES, city, public
 
 
 class TestGeo(unittest.TestCase):
@@ -28,7 +28,7 @@ class TestGeo(unittest.TestCase):
                            ("exact address", None), ("Hong Kong<script>", None),
                            (None, None), (["Paris"], None)]:
             self.assertEqual(city(dict(allowed, locationName=raw)), label)
-        for label in CITIES:
+        for label in NAMED_CITIES:
             self.assertEqual(city(dict(allowed, locationName=label)), label)
         for lon, lat, label in [(114.17, 22.31, "Hong Kong"), (114.06, 22.54, "Shenzhen"),
                                 (113.28, 23.13, "Guangzhou"), (114.08, 22.5, "Hong Kong"),
@@ -37,6 +37,16 @@ class TestGeo(unittest.TestCase):
             self.assertEqual(city(dict(allowed, startLongitude=lon, startLatitude=lat)), label)
         self.assertIsNone(city(dict(allowed, locationName="Shenzhen", startLongitude=114.17,
                                     startLatitude=22.31)))
+
+    def test_city_boundaries(self):
+        self.assertGreater(len(CITIES), 300)
+        for lon, lat, result in [(116.4,39.9,"Beijing"), (104.07,30.67,"Chengdu"),
+                                 (114.30,30.59,"Wuhan"), (120.13,30.27,"Hangzhou"),
+                                 (120.16,30.27,None),  # cell intersects a boundary
+                                 (138.0,34.0,None), (-55,0,None)]:
+            row = {"privacy":{"typeKey":"private"}, "startLongitude":lon, "startLatitude":lat}
+            self.assertEqual(city(row, approved=True), result)
+            self.assertIsNone(city(row))
 
     def test_city_only_with_approval(self):
         for flag in ("private", "subscribers", "groups"):

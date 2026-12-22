@@ -141,7 +141,9 @@ function drawJourney(host,coast,groups) {
     <div class="journey-foot"><span>City centers only · GPS private</span>
     <details><summary>Map info</summary>
       <p>Markers show city centers. Lines connect cities for illustration. Runs without a verified city still count toward training totals.
-      Made with <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Hong Kong coastline © HKSAR Government,
+      Regional city boundaries and centers adapted from <a href="https://data.humdata.org/dataset/cod-ab-chn">OCHA COD-AB</a>
+      (<a href="https://creativecommons.org/licenses/by/3.0/igo/">CC BY-IGO 3.0</a>).
+      Land from <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Hong Kong coastline © HKSAR Government,
       <a href="https://data.gov.hk/en-data/dataset/hk-censtatd-census_geo-2021-population-census-by-dcd">C&amp;SD</a>.</p>
     </details></div>`;
   const get=s=>host.querySelector(s);

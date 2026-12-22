@@ -23,6 +23,10 @@ The importer resolves city names locally from a list of known names and selected
 
 No activity GPS, route geometry, exact timestamps, activity IDs, athlete names, free-text locations, heart rate or power enter the synced feed. Raw FIT files and credentials stay in memory. Changes in Garmin visibility do not remove the approved fields. Revisions of the feed remain in public Git history. Links use feed order and can shift after deletions or backfills.
 
+## Offline city lookup
+
+The regional lookup adapts [OCHA China Subnational Administrative Boundaries](https://data.humdata.org/dataset/cod-ab-chn), version 01 (22 February 2024), under [CC BY-IGO 3.0](https://creativecommons.org/licenses/by/3.0/igo/). Run `python tools/build_cities.py chn_admin_boundaries.geojson.zip` with the [public archive](https://data.humdata.org/dataset/17a2aaa2-dea9-4a2e-8b3f-92d1bdfb850c/resource/0482e938-69db-4df9-a33d-8ad0fa7046bc/download/chn_admin_boundaries.geojson.zip) to reproduce the files. The script checks the source digest, retains city-level areas, excludes grid cells crossed by boundaries and rounds public representative points. The importer uses the offline grid when other local checks do not resolve a city. The browser receives only city names from the feed and uses fixed centers, never a coordinate from the activity.
+
 ## Update behavior
 
 - GitHub schedules a check every five minutes. Runs can queue or be delayed. A visible page checks the public file every minute and again on returning to the tab.

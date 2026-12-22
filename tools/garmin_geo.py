@@ -4,13 +4,15 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-CITIES = frozenset((
+NAMED_CITIES = frozenset((
     "Hong Kong", "Shenzhen", "Guangzhou", "Macau", "Zhuhai", "Beijing", "Shanghai",
     "Chengdu", "Hangzhou", "Nanjing", "Wuhan", "Xiamen", "Taipei", "Singapore", "Tokyo",
     "Osaka", "Seoul", "Sydney", "London", "Paris", "Berlin", "Boston", "Chicago",
     "New York", "San Francisco", "Los Angeles", "Vancouver", "Toronto",
 ))
-_NAMES = {name.casefold(): name for name in CITIES}
+_GRID = json.loads(Path(__file__).with_name("city_grid.json").read_text("utf8"))
+CITIES = NAMED_CITIES.union(_GRID)
+_NAMES = {name.casefold(): name for name in NAMED_CITIES}
 _NAMES.update({
     "香港": "Hong Kong", "香港特別行政區": "Hong Kong", "香港特别行政区": "Hong Kong",
     "hong kong sar": "Hong Kong", "hong kong island": "Hong Kong",
@@ -61,6 +63,24 @@ def _hong_kong(lon, lat):
     return False
 
 
+@lru_cache(maxsize=1)
+def _spans():
+    # Public city interiors only. The grid contains no activity data.
+    lookup = {}
+    for city_name, spans in _GRID.items():
+        for y, left, right in spans:
+            lookup.setdefault(y, []).append((left, right, city_name))
+    return lookup
+
+
+def _interior(lon, lat):
+    x = int(lon * 20)
+    for left, right, name in _spans().get(int(lat * 20), []):
+        if left <= x <= right:
+            return name
+    return None
+
+
 def city(row, *, approved=False):
     """Only return known city names, never free text, addresses or GPS."""
     if not (public(row) or (approved and restricted(row))):
@@ -87,6 +107,8 @@ def city(row, *, approved=False):
         inferred = "Shenzhen"
     elif 113.23 <= lon <= 113.44 and 23.05 <= lat <= 23.23:
         inferred = "Guangzhou"
+    else:
+        inferred = _interior(lon, lat)
     if named and inferred and named != inferred:
         return None
     return named or inferred
