@@ -16,15 +16,6 @@
 .sport-belt {
   color: var(--forest);
   background: var(--lime);
-  gap: .25em;
-  padding: .22em .55em .22em .38em;
-  border-radius: .48em;
-  font-size: clamp(.68rem, .84em, .95rem);
-  font-weight: 650;
-  letter-spacing: 0;
-  white-space: nowrap;
-}
-.sport-belt svg { width: 1.62em; }
-@media (max-width: 520px) {
-  .sport-belt { padding: .16em .38em .16em .2em; gap: .16em; }
+  border-radius: .28em;
+  box-shadow: 0 0 0 .14em var(--lime);
 }

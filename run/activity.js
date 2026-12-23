@@ -28,6 +28,7 @@ const activityDate = new Intl.DateTimeFormat('en-GB', {
 });
 function label(run, local = true) {
   const day = dayOf(run,local);
+  if (run.sport === 'treadmill') return (day ? activityDate.format(new Date(day))+' · ' : '')+sportName(run);
   const distance = run.summary.dist.toFixed(2)+' km';
   if (day) return activityDate.format(new Date(day))+' · '+(run.city || distance);
   return distance+' · '+clock(pace(run.summary))+'/km';

@@ -25,5 +25,5 @@ function sportIcon(r) {
         <path d="M4.5 10.7 8 7.3l5.1.6 4.2 3.2 3.8-2.7M13.1 7.9l-3.1 5 5.2 2.8-1.7 5.5M10 12.9l-3.9 4.5-4-1.8"/>
       </g>
       ${setting ? '<path d="'+setting+'" stroke-width="2"/>' : ''}
-    </svg>${belt ? name : ''}</span>`;
+    </svg></span>`;
 }

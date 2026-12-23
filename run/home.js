@@ -116,7 +116,7 @@ function homeProfile() {
     <dl><div><dt>Runs</dt><dd>${runs.length}</dd></div><div><dt>Avg pace</dt><dd>${km?clock(time/km):'—'}<span>/km</span></dd></div>
       <div><dt>Time</dt><dd>${(time/3600).toFixed(1)}<span> h</span></dd></div></dl>
     <div class="profile-latest"><span>${latest ? 'Latest activity' : 'Original export'}${places ? ' · '+places+(places===1?' city':' cities'):''}</span>
-      <a href="#data${latest ? '/'+latest.id : ''}">${latest ? (latest.sport==='treadmill'?'Treadmill · ':'')+label(latest) : 'Explore the archive'} ↗</a></div>
+      <a href="#data${latest ? '/'+latest.id : ''}">${latest ? label(latest) : 'Explore the archive'} ↗</a></div>
   </section>`;
 }
 
@@ -238,7 +238,7 @@ function homeList() {
       ${day?`<button id="clear-day" aria-label="Show all dates">${day} ×</button>`:`<small>${items.length} runs</small>`}
     </div>
     ${visible.length?`<table><thead><tr><th>Activity</th><th>km</th><th>Time</th><th>Pace /km</th><th class="wide">spm</th></tr></thead>
-    <tbody>${visible.map(r=>`<tr><th scope="row"><a href="#data/${r.id}">${sportIcon(r)}<span class="home-run-label">${label(r)} ↗</span></a></th><td>${r.summary.dist.toFixed(2)}</td>
+    <tbody>${visible.map(r=>`<tr><th scope="row"><a href="#data/${r.id}">${sportIcon(r)}<span class="home-run-label">${activityText(r,' ↗')}</span></a></th><td>${r.summary.dist.toFixed(2)}</td>
       <td>${clock(r.summary.time)}</td><td>${clock(pace(r.summary))}</td><td class="wide">${measureRun(r,'cad')}</td></tr>`).join('')}</tbody>
     </table>`:'<p class="home-note">No runs match these filters.</p>'}
     ${items.length>page?`<div class="home-pager"><span>${from+1}–${from+visible.length} of ${items.length}</span>

@@ -22,7 +22,18 @@ test('a treadmill session and an outdoor run count together on their local day',
   assert.match(app.sportIcon(runs[1]),/sport-belt/);
   assert.equal(app.sportName(runs[0]),'Run');
   assert.match(app.label(runs[0]),/1 Nov 2026 · Hong Kong/);
-  assert.match(app.label(runs[1]),/1 Nov 2026 · 3.00 km/);
+  assert.equal(app.label(runs[1]),'1 Nov 2026 · Treadmill');
+});
+
+test('treadmill titles replace the location and only the icon is highlighted',()=>{
+  const [indoor,outdoor]=from({...treadmill,city:'Hong Kong'},{...base,city:undefined});
+  assert.equal(app.label(indoor),'1 Nov 2026 · Treadmill');
+  assert.equal(app.label(outdoor),'1 Nov 2026 · 5.00 km');
+  const icon=app.sportIcon(indoor);
+  assert.match(icon,/sport-belt/);
+  assert.match(icon,/<svg/);
+  assert.equal(icon.replace(/<[^>]*>/g,'').trim(),'');
+  assert.doesNotMatch(app.sportIcon(outdoor),/sport-belt/);
 });
 
 test('default heatmap is annual distance, with every active day once, including leap day',()=>{

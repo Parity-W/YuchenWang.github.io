@@ -51,13 +51,30 @@ function stats(items) {
 }
 // Reuse date and place labels without repeating a fallback distance in run pickers.
 function runOption(r) {
+  if (r.sport === 'treadmill') return label(r);
   const title = label(r), distance = r.summary.dist.toFixed(2)+' km';
   const type = !r.synced ? 'Export · ' : r.sport==='run' ? '' : sportName(r)+' · ';
   return type+(title.includes(distance) ? title : title+' · '+distance);
 }
+function runOptions(list, selected) {
+  // The picker has no distance column to distinguish treadmill sessions on the same day.
+  const sessions=new Map();
+  for(const r of list) if(r.sport==='treadmill') {
+    if(!sessions.has(r.date)) sessions.set(r.date,[]);
+    sessions.get(r.date).push(r);
+  }
+  return list.map(r=>{
+    const group=r.sport==='treadmill' && sessions.get(r.date);
+    const prefix=group && group.length>1 ? `${group.indexOf(r)+1}/${group.length} · ` : '';
+    return option(r.id,prefix+runOption(r),selected);
+  }).join('');
+}
+function activityText(r, suffix='') {
+  const [first,...rest] = (label(r)+suffix).split(' · ');
+  return rest.length ? `${first}<span class="activity-divider"> · </span><span class="activity-place">${rest.join(' · ')}</span>` : first;
+}
 function activityTitle(r) {
-  const [first,...rest] = label(r).split(' · ');
-  return sportIcon(r)+(rest.length ? `${first}<span class="activity-divider"> · </span><span class="activity-place">${rest.join(' · ')}</span>` : first);
+  return sportIcon(r)+activityText(r);
 }
 
 const pace = lap => lap.time / lap.dist;
@@ -153,7 +170,7 @@ function showSplits() {
     [r.synced ? ['Best full split',best] : ['Avg HR',measureRun(r,'hr')+' bpm'],['Cadence',measureRun(r,'cad') === '—' ? '—' : measureRun(r,'cad')+' spm']])}
     <div class="panel">
       <div class="tools">
-        <select aria-label="Run" id="run">${allRecords().map(a => option(a.id,runOption(a),r.id)).join('')}</select>
+        <select aria-label="Run" id="run">${runOptions(allRecords(),r.id)}</select>
         ${rows ? `<select aria-label="Split metric" id="metric">${metrics.map(x => option(x.key,x.name+' ('+x.unit+')',metric)).join('')}</select>` : ''}
       </div>
       <section id="benchmark" aria-label="Pacing context"></section>
@@ -300,7 +317,7 @@ function showAnalysis() {
     <details ${initial ? '' : 'hidden'}>
       <summary>Running form vs pace</summary>
       <div class="tools">
-        <select id="form-run" aria-label="Run for form comparison">${allRecords().filter(r=>full(r).length>=2).map(r => option(r.id,runOption(r),initial?.id)).join('')}</select>
+        <select id="form-run" aria-label="Run for form comparison">${runOptions(allRecords().filter(r=>full(r).length>=2),initial?.id)}</select>
         <select id="form-metric" aria-label="Form metric">${training.metrics.filter(m => ['cad','stride','gct','vr','power','hr'].includes(m.key))
           .map(m => option(m.key,m.name+' ('+m.unit+')','cad')).join('')}</select>
       </div>

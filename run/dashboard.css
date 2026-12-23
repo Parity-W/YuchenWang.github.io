@@ -146,14 +146,12 @@ h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.
 .activity-actions a, .data-back { display: inline-flex; align-items: center; min-height: 2.5rem; font-size: .91rem; font-weight: 650; }
 .activity-actions a:hover, .data-back:hover { text-decoration: underline; }
 .activity-heading h1 { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
-.log th a .sport-belt { margin-block:.13rem; }
 .activity-heading h1, .gap-summary span, .log th a, .rankings a, #comparison th a { overflow-wrap: anywhere; }
 @media (max-width: 990px) {
   .activity-place { display: block; font-weight: 500; font-size: .92em; color: var(--muted); }
   .activity-divider { display: none; }
   .rankings .jump, .log .jump { display: none; }
   .log th a:has(.activity-place) + small { display: none; }
-  .log th a .sport-belt { display:flex; width:fit-content; margin:0 0 3px; }
 }
 @media (max-width: 720px) {
   .rankings th:first-child, #comparison th:first-child { width: 34%; }

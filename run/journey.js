@@ -2,6 +2,8 @@
 
 // A location here is a public city center. No watch coordinates or map services.
 let journeyRegions;
+// Remember the selected tab when a feed refresh or a return to Home rebuilds the map.
+let selectedRegion=0;
 function cityTour(list) {
   const places = new Map();
   for (const r of list) {
@@ -258,7 +260,7 @@ function drawJourney(host,regions) {
   const icon=key=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[key]}"/></svg>`;
   const runCount=n=>n+(n===1?' run':' runs');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let active=0, elapsed=0, flight=null, last, frame, width, height, dpr, layers, paper;
+  let active=selectedRegion, elapsed=0, flight=null, last, frame, width, height, dpr, layers, paper;
   let paused=reduced.matches, visible=true, hold=false, highlight=-1, disposed=false;
   host.innerHTML=`<div class="home-line">
     <h2>Journey map</h2>
@@ -275,7 +277,7 @@ function drawJourney(host,regions) {
     <div class="journey-landmark" role="group" aria-label="City training logs"></div>
     <div class="journey-foot"><span>City centers only · GPS private</span>
     <details><summary>Map info</summary>
-      <p>Choose a region or let the tour play. Select a city to open its runs.
+      <p>Choose a tab to fly to that region. Select a city to open its runs.
       Distances include all runs with a verified city in that region. The plane and arcs illustrate connections between cities.
       No personal routes or travel records are shown.</p>
       <p>Regional boundaries adapted from <a href="https://data.humdata.org/dataset/cod-ab-chn">OCHA COD-AB</a>
@@ -292,7 +294,7 @@ function drawJourney(host,regions) {
     pause.title=paused?'Play animation':'Pause animation';
     pause.setAttribute('aria-label',pause.title);
     pause.innerHTML=icon(paused?'play':'pause');
-    for(const [i,b] of buttons.entries()) b.setAttribute('aria-pressed',i===(flight?.to??active));
+    for(const [i,b] of buttons.entries()) b.setAttribute('aria-pressed',i===selectedRegion);
   }
   function showCities() {
     const region=regions[active];
@@ -333,24 +335,23 @@ function drawJourney(host,regions) {
     flight=null;active=i;elapsed=0;hold=false;
     showCities();paint();
   }
-  function go(i,manual=false) {
+  function selectRegion(i) {
+    if(i===selectedRegion) return;
+    selectedRegion=i;
     if(i===active||paused) {arrive(i);return}
-    flight={to:i,time:0,duration:manual?1700:2400};
+    flight={to:i,time:0,duration:1700};
     controls();
   }
   function animate(now) {
     if(disposed||paused||!visible) return;
     const dt=last===undefined?0:Math.min(100,now-last);
     last=now;
-    if(!hold) {
-      if(flight) {
-        flight.time+=dt;
-        if(flight.time>=flight.duration) arrive(flight.to);
-      } else {
-        elapsed+=dt;
-        const dwell=Math.max(8500,regions[active].cities.length*3200+800);
-        if(elapsed>=dwell && regions.every(r=>r.count)) go(1-active);
-      }
+    if(flight) {
+      flight.time+=dt;
+      if(flight.time>=flight.duration) arrive(flight.to);
+      else paint();
+    } else if(!hold) {
+      elapsed+=dt;
       paint();
     }
     frame=requestAnimationFrame(animate);
@@ -360,9 +361,14 @@ function drawJourney(host,regions) {
     if(!paused && visible && !disposed) frame=requestAnimationFrame(animate);
     controls();
   }
-  for(const [i,b] of buttons.entries()) b.onclick=()=>go(i,true);
+  for(const [i,b] of buttons.entries()) b.onclick=()=>selectRegion(i);
   pause.onclick=()=>{paused=!paused;play()};
-  get('.replay-map').onclick=()=>{paused=false;arrive(0);play()};
+  get('.replay-map').onclick=()=>{
+    paused=false;
+    if(flight) flight.time=0;
+    else elapsed=0;
+    play();
+  };
   function hit(event) {
     if(flight||!layers) return -1;
     const {offsetX:x,offsetY:y}=event, {labels,dots}=layers[active];
@@ -382,7 +388,7 @@ function drawJourney(host,regions) {
     if(i>=0) info.querySelector(`[data-place="${i}"]`).click();
   };
   function motionChanged() {
-    if(reduced.matches) {paused=true;arrive(flight?.to??active);play()}
+    if(reduced.matches) {paused=true;arrive(selectedRegion);play()}
   }
   reduced.addEventListener('change',motionChanged);
   const modal=document.createElement('dialog'),anchor=document.createComment('map');

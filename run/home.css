@@ -134,6 +134,9 @@ a.period-note { color: var(--accent); font-weight: 600; }
 #recent-runs th a { color: var(--forest); font-weight: 600; display: flex; align-items: center; gap: .4rem; }
 #recent-runs th a > :not(.home-run-label) { flex: none; }
 .home-run-label { min-width: 0; text-wrap: balance; }
+@media (min-width: 600px) {
+  .home-run-label :is(.activity-divider,.activity-place) { display: inline; color: inherit; font: inherit; }
+}
 #recent-runs tbody tr { position: relative; }
 #recent-runs tbody a::after { content: ""; position: absolute; inset: 0; }
 #recent-runs td { white-space: nowrap; }
@@ -193,7 +196,6 @@ a.period-note { color: var(--accent); font-weight: 600; }
   #recent-runs :is(td,th):not(:last-child) { padding-right: .26rem; }
   #recent-runs th:first-child { width: 44%; }
   #recent-runs th a { gap: .28rem; line-height: 1.36; }
-  #recent-runs th a:has(.sport-belt) { flex-direction: column; align-items: start; }
 }
 @media (max-width: 370px) {
   .period { padding: 10px; }
