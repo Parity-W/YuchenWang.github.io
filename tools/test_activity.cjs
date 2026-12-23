@@ -25,6 +25,24 @@ test('a treadmill session and an outdoor run count together on their local day',
   assert.match(app.label(runs[1]),/1 Nov 2026 · 3.00 km/);
 });
 
+test('default heatmap is annual distance, with every active day once, including leap day',()=>{
+  const calendar=vm.runInContext('homeState',app);
+  assert.equal(calendar.metric,'distance');
+  app.option=(y)=>'<option>'+y+'</option>';
+  const list=from(...['2024-01-01','2024-02-29','2024-12-31','2023-12-31'].map(date=>({...base,date})));
+  app.runs=list;
+  const days=new Map(list.map(r=>[r.date,[r]]));
+  calendar.year='2024';
+  const render=()=>app.homeHeatmap(list,days,['2025','2024','2023'],'2025-01-03');
+  const grid=render();
+  assert.equal(grid.match(/data-day=/g).length,3);
+  assert.equal(grid.match(/data-day="2024-02-29"/g).length,1);
+  assert.doesNotMatch(grid,/12 weeks|recent"|2023-12-31/);
+  assert.match(grid,/data-heat="distance" aria-pressed="true"/);
+  calendar.year='2025';
+  assert.match(render(),/No dated runs in 2025/);
+});
+
 test('activity types and days are validated before rendering',()=>{
   for (const extra of [{date:'2026-02-29'},{date:'2026-01-01T15:00'},{sport:'bad'},
       {sport:'constructor'},{sport:null},{city:'unknown'},{city:'toString'}]) {
@@ -51,13 +69,33 @@ test('the map totals only verified cities and never creates tracks',()=>{
   assert.equal(app.cityTour(from(treadmill)).length,0);
 });
 
-test('nearby cities keep their actual centers and have distinct touch targets',()=>{
-  const points=[[140,180],[135,52],[138,178],[136,174]];
-  const badges=app.cityBadges(points,280,232);
-  assert.deepEqual(points,[[140,180],[135,52],[138,178],[136,174]]);
-  for (const [i,[x,y]] of badges.entries()){
-    assert.ok(x>=16 && x<=264 && y>=16 && y<=216);
-    for (const [bx,by] of badges.slice(0,i)) assert.ok(Math.hypot(x-bx,y-by)>=32);
+test('the Journey map includes just the Greater Bay Area and Shanxi',()=>{
+  const shapes=JSON.parse(fs.readFileSync(path.join(__dirname,'..','run','regions.json'),'utf8'));
+  assert.deepEqual(Object.keys(shapes).sort(),['gba','shanxi']);
+  for(const layer of Object.values(shapes)){
+    assert.equal(Object.keys(layer).length,11);
+    for(const rings of Object.values(layer)){
+      assert.ok(rings.length);
+      for (const ring of rings) assert.deepEqual(ring[0],ring.at(-1));
+    }
+  }
+  const [south,north]=app.regionalTours(from(base,{...base,city:'Dongguan'},treadmill,
+    {...base,city:'Changzhi'},{...base,city:'Tokyo'}),shapes);
+  assert.equal(south.count,2);
+  assert.equal(south.km,10);
+  assert.equal(north.count,1);
+  assert.equal(north.km,5);
+  assert.equal(north.cities[0].name,'Changzhi');
+  assert.equal(app.regionalTours(from(treadmill),shapes).length,2);
+});
+
+test('crowded city names remain separate from each other and the markers',()=>{
+  const points=[[140,170],[134,157],[121,140]];
+  const labels=app.cityLabels(points,264,235,[84,72,80]);
+  for(const [i,{left,top,w,h}] of labels.entries()) {
+    assert.ok(left>=0 && left+w<=264 && top>=0 && top+h<=235);
+    for(const b of labels.slice(0,i)) assert.ok(left>b.left+b.w || left+w<b.left || top>b.top+b.h || top+h<b.top);
+    for(const [x,y] of points) assert.ok(x<left||x>left+w||y<top||y>top+h);
   }
 });
 

@@ -7,9 +7,9 @@ main[data-view="home"] { --space: clamp(16px,1.65vw,24px); padding-top: var(--sp
 .home-card { min-width: 0; padding: clamp(16px,1.5vw,22px); background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
 .home-card h2 { font-size: 1.16rem; letter-spacing: -.035em; }
 .home-line, .period-row, .heat-bottom, .profile-head, .home-list-tools, .home-pager { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
-.home-line a, .home-note, .heat-sub, .heat-bottom, .home-pager { font-size: .815rem; }
+.home-line a, .home-note, .heat-bottom, .home-pager { font-size: .815rem; }
 .home-line a { font-weight: 600; }
-.home-note, .heat-sub, .heat-bottom, .home-pager { color: var(--muted); }
+.home-note, .heat-bottom, .home-pager { color: var(--muted); }
 .home-note { line-height: 1.45; margin: .8rem 0 0; }
 main[data-view="home"] > .home-note { text-align: center; margin-top: var(--space); }
 .home-layout a:hover { text-decoration: underline; text-underline-offset: .16em; }
@@ -53,7 +53,8 @@ a.period-note { color: var(--accent); font-weight: 600; }
 .home-best dt { font-size: .91rem; color: var(--ink); }
 .home-best dd { font: 600 .98rem var(--mono); letter-spacing: -.035em; color: var(--accent); }
 
-/* Recent weeks show numbered days. The year view keeps the same weekday rows. */
+/* Annual heatmap. Wrap groups of whole weeks as the card narrows. */
+.home-heat { container-type: inline-size; }
 .home-heat .home-line, .heat-controls, .heat-totals { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
 .heat-controls { justify-content: space-between; }
 #heat-year { min-height: 36px; padding: .3rem .52rem; font-size: .82rem; font-weight: 600; }
@@ -70,24 +71,41 @@ a.period-note { color: var(--accent); font-weight: 600; }
 .home-heat .level-3 { background-color: #63b488; }
 .home-heat .level-4 { background-color: #24785f; }
 .home-heat .level-5 { background-color: var(--forest); }
-.heat-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: #95b9a8 transparent; padding: .2rem .2rem .45rem; margin: .72rem -.2rem 0; scroll-padding-inline: 42px 6px; }
-.heat-frame { position: relative; min-width: 365px; display: grid; grid-template-columns: 34px minmax(0,1fr); gap: 5px 2px; color: var(--muted); font-size: .73rem; }
-.heat-frame.annual { min-width: 785px; }
+.heat-frame {
+  display: grid; grid-template-columns: repeat(3,13fr) var(--last); gap: 15px 3px;
+  margin: 1.1rem 0 .95rem; padding-left: 34px; color: var(--muted); font-size: .74rem;
+}
+.heat-block { min-width: 0; }
 .month-axis, .day-grid { display: grid; grid-template-columns: repeat(var(--cols),minmax(0,1fr)); gap: 3px; }
-.month-axis { grid-column: 2; color: var(--ink); font-weight: 600; }
+.month-axis { color: var(--ink); font-weight: 600; margin-bottom: 6px; }
+.week-band { position: relative; }
 .day-axis, .day-grid { display: grid; grid-template-rows: repeat(7,minmax(0,1fr)); gap: 3px; }
-.day-axis { position: sticky; left: 0; z-index: 1; align-items: center; background: var(--card); box-shadow: -4px 0 var(--card); }
+.day-axis { position: absolute; right: 100%; width: 34px; inset-block: 0; align-items: center; line-height: 1; }
+.heat-block:not(:first-child) .day-axis { display: none; }
 .day-grid { grid-auto-flow: column; }
-.day-grid > *, .sequence-grid a, .heat-key i { min-height: 0; border: 0; padding: 0; aspect-ratio: 1; width: 100%; border-radius: 3px; }
-.day-grid > * { display: grid; place-items: center; font-style: normal; }
-.recent .day-grid > * { aspect-ratio: auto; height: 28px; border-radius: 5px; font-size: .76rem; line-height: 1; }
+.day-grid > *, .heat-key i { min-height: 0; border: 0; padding: 0; aspect-ratio: 1; width: 100%; border-radius: 3px; }
+.day-grid > * { display: grid; place-items: center; font-style: normal; line-height: 1; color: var(--muted); }
+.day-grid > * > span { display: none; }
 .day-grid .upcoming { background: var(--paper); color: var(--muted); }
 .day-grid button { font-weight: 650; color: #132f25; }
 .day-grid .level-4, .day-grid .level-5 { color: white; }
 .day-grid [aria-current=date] { box-shadow: inset 0 0 0 1.5px var(--card), inset 0 0 0 3px var(--forest); }
-.day-grid button:is(:hover,:focus-visible,[aria-pressed=true]), .sequence-grid a:hover { outline: 2px solid var(--forest); outline-offset: 1px; }
+.day-grid button:is(:hover,:focus-visible,[aria-pressed=true]) { outline: 2px solid var(--forest); outline-offset: 1px; }
 .day-grid button:focus-visible { outline-color: #bd663e; }
-.sequence-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(16px,1fr)); gap: 4px; margin: 1.25rem 0; }
+@container (max-width: 735px) {
+  .heat-frame { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .heat-block:nth-child(3) .day-axis { display: grid; }
+  .day-grid > * { aspect-ratio: auto; height: clamp(16px,3.2cqi,22px); }
+}
+@container (max-width: 500px) {
+  .heat-frame { grid-template-columns: 1fr; font-size: .69rem; padding-left: 29px; }
+  .heat-block:not(:first-child) .day-axis { display: grid; width: 29px; }
+  .heat-block:first-child .day-axis { width: 29px; }
+  .month-axis, .day-grid { column-gap: 2px; }
+  .day-grid > * { height: clamp(19px,6cqi,24px); font-size: clamp(.61rem,3.25cqi,.73rem); }
+  .day-grid > * > span { display: inline; }
+  .day-grid [aria-current=date] { outline: 1px solid var(--forest); outline-offset: 1px; box-shadow: none; }
+}
 .heat-bottom { flex-wrap: wrap; padding-top: .75rem; margin-top: .45rem; border-top: 1px solid var(--line); }
 #day-detail { color: var(--forest); font-weight: 600; }
 .home-heat .home-note { margin-top: .4rem; }
@@ -157,7 +175,6 @@ a.period-note { color: var(--accent); font-weight: 600; }
   .week-strip .today b { outline-offset: 0; }
   .home-icon { height: 14px; width: 14px; }
   .home-card .home-line h2 { font-size: 1.07rem; }
-  .heat-frame.annual { min-width: 1180px; }
   .heat-controls { flex-grow: 1; justify-content: end; }
   .heat-totals { font-size: .78rem; gap: .42rem; }
   .heat-totals span { padding-left: .42rem; }
@@ -169,10 +186,6 @@ a.period-note { color: var(--accent); font-weight: 600; }
 }
 @media (max-width: 505px) {
   .heat-controls { flex-basis: 100%; justify-content: space-between; }
-  .heat-frame.recent { min-width: 0; grid-template-columns: 28px minmax(0,1fr); font-size: .67rem; }
-  .recent .day-grid, .recent .month-axis { column-gap: 2px; }
-  .recent .day-grid > * { font-size: clamp(.65rem, 3.05vw, .76rem); height: 30px; }
-  .recent .month-axis span:last-child { justify-self: center; }
   .heat-switch button { padding-inline: .64rem; }
   .heat-totals { gap: .32rem; font-size: .75rem; }
   .heat-totals span { padding-left: .32rem; }
