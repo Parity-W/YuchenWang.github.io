@@ -35,8 +35,7 @@ class PersonalFeed(unittest.TestCase):
             return p.start()
 
         self.request = fake("garmin_sync.request")
-        self.fit = fake("garmin_sync.download", return_value=[{"dist": 1, "pace": 300}])
-        self.sdk = fake("importlib.util.find_spec")
+        self.fit = fake("atlas_personal._download_laps", return_value=[{"dist": 1, "pace": 300}])
         fake("time.sleep")
         self.progress = Mock()
 
@@ -95,9 +94,21 @@ class PersonalFeed(unittest.TestCase):
         rows = self.fetch([activity(1), activity(2), activity(3)])["activities"]
         self.assertEqual([r["laps"] for r in rows], [[], [], []])
         self.assertEqual(self.fit.call_count, 2)
-        self.sdk.return_value = None
+        self.fit.side_effect = atlas.garmin.SyncError("Access denied")
         self.assertEqual(self.fetch([activity(1)])["activities"][0]["laps"], [])
-        self.assertEqual(self.fit.call_count, 2)
+        self.assertEqual(self.fit.call_count, 3)
+
+    def test_no_access_to_summaries_stops_import(self):
+        self.request.side_effect = [TOKEN.encode(), atlas.garmin.SyncError("Access denied")]
+        with self.assertRaises(atlas.garmin.SyncError):
+            atlas.personal_feed(FAKE, TODAY, self.progress)
+        self.fit.assert_not_called()
+
+    def test_missing_dashboard_fails_before_input(self):
+        with patch("atlas_personal.ROOT", atlas.ROOT / "missing"), patch("getpass.getpass") as prompt:
+            with patch("sys.argv", ["atlas_personal.py"]), self.assertRaises(SystemExit):
+                atlas.main()
+            prompt.assert_not_called()
 
     def test_defensive_validation(self):
         self.fit.return_value = [dict(dist=1, pace=300, heartRate=160)]

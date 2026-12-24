@@ -2,7 +2,6 @@
 """Run Atlas personal connector. Local, non-commercial use with your own account only."""
 import datetime as dt
 import getpass
-import importlib.util
 import json
 import re
 import secrets
@@ -17,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 import garmin_sync as garmin
+from atlas_laps import extract_laps
 
 
 def month_start(today):
@@ -69,6 +69,17 @@ def _runs(auth, start, end, check):
     raise garmin.SyncError("Garmin returned too many pages.")
 
 
+def _download_laps(uid, auth):
+    """Decode the run file locally, without a separate SDK installation."""
+    try:
+        raw = garmin.request("/download-service/files/activity/" + uid, auth)
+        return extract_laps(raw)
+    except garmin.SyncError:
+        raise
+    except (OSError, ValueError):
+        return []
+
+
 def personal_feed(key, today, progress, *, check=lambda: None):
     """Build a new in-memory v5 feed. Progress counts completed run summaries."""
     if not isinstance(key, str) or not re.fullmatch(r"[!-~]{1,4096}", key):
@@ -79,7 +90,7 @@ def personal_feed(key, today, progress, *, check=lambda: None):
     runs = sorted(_runs(auth, month_start(today), today, check),
                   key=lambda p: p[1]["date"], reverse=True)
     progress(0, len(runs))
-    splits = importlib.util.find_spec("garmin_fit_sdk") is not None
+    splits = True
     next_request = 0.0
     for i, (uid, run) in enumerate(runs, 1):
         if splits and i <= garmin.MAX_FILES:
@@ -88,10 +99,12 @@ def personal_feed(key, today, progress, *, check=lambda: None):
             check()
             next_request = time.monotonic() + .8
             try:
-                laps = garmin.download(uid, auth)
+                laps = _download_laps(uid, auth)
                 if laps and garmin.compatible(run, laps):
                     run["laps"] = laps
-            except (garmin.RateLimit, ImportError):
+            except garmin.SyncError:
+                # Stop further file requests on throttling or a denied download.
+                # The verified summaries remain useful even without splits.
                 splits = False
         progress(i, len(runs))
     feed = {"version": garmin.VERSION, "activities": [run for _, run in runs]}
@@ -178,7 +191,7 @@ class _Session(BaseHTTPRequestHandler):
             if (not self.server.key or len(secret) != 1 or not secret[0].isascii() or
                     not secrets.compare_digest(secret[0], self.server.secret)):
                 return self.send_error(403)
-            key, self.server.key = self.server.key, None
+            pending, self.server.key = [self.server.key], None
             self.server.secret = None
             self.server.busy = True
         try:
@@ -186,7 +199,7 @@ class _Session(BaseHTTPRequestHandler):
             def progress(done, total):
                 self._line(done=done, total=total)
 
-            feed = personal_feed(key, dt.date.today(), progress, check=self._check_open)
+            feed = personal_feed(pending.pop(), dt.date.today(), progress, check=self._check_open)
             self._line(feed=feed)
         except _TabClosed:
             pass
@@ -227,12 +240,22 @@ class LocalAtlas(ThreadingHTTPServer):
             self.handle_request()
 
 
+def check_package():
+    if not (ROOT / "index.html").is_file():
+        raise SystemExit("Run Atlas is incomplete. Extract the whole package first.")
+    html = (ROOT / "index.html").read_text("utf8")
+    files = set(re.findall(r'(?:href|src)="([\w.-]+\.(?:css|svg|js))', html))
+    if "session.js" not in files or any(not (ROOT / f).is_file() for f in files | ASSETS):
+        raise SystemExit("Dashboard files are missing. Extract the whole package first.")
+
+
 def main():
     if len(sys.argv) != 1:
         raise SystemExit("Run without arguments. Enter your key at the private prompt.")
-    print("Run Atlas for personal use. Your key goes directly to Garmin.")
-    if importlib.util.find_spec("garmin_fit_sdk") is None:
-        print("Summary mode. Install garmin-fit-sdk for splits and best efforts.")
+    check_package()
+    print("Run Atlas  |  Personal session  |  Past month")
+    print("Use your own Garmin key on your computer. Input is hidden.")
+    print("Only Garmin receives your key. Press Enter with no key to cancel.")
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
         key = getpass.getpass("Your Garmin Personal API key (hidden): ").strip()

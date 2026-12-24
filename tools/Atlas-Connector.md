@@ -17,7 +17,9 @@ The browser accepts up to 100 activities, 24 MiB per file and 128 MiB in total, 
 
 For individual, noncommercial use with **your own account**, the connector can retrieve your recent runs directly from Garmin. See [Garmin’s Personal API FAQ](https://developer.garmin.com/gc-developer-program/personal/personal-faq/). Customer account integrations require a separate [Garmin developer application](https://developer.garmin.com/gc-developer-program/). Never give a personal key to another person, a website, a chat or an issue tracker.
 
-Use a recent Python 3 installation (3.9 or newer). To get the app and its local dependencies without downloading the rest of the site, run these commands in a terminal with Git installed.
+**Windows x64 portable package** — If you have the ZIP, extract it completely. Open **Run-Atlas-Personal.cmd** inside the extracted folder and follow the hidden prompt. Keep the runtime, tools and run folders together. The package includes Python and a local FIT lap reader. The command file on its own cannot run the dashboard.
+
+**From source** — Use a recent Python 3 installation (3.9 or newer). To get the app and its local dependencies without downloading the rest of the site, run these commands in a terminal with Git installed.
 
 ```sh
 git clone --depth 1 --filter=blob:none --sparse https://github.com/Parity-W/YuchenWang.github.io.git Run-Atlas
@@ -25,17 +27,16 @@ cd Run-Atlas
 git sparse-checkout set run tools
 ```
 
-For full split analysis install the optional [Garmin FIT SDK](https://github.com/garmin/fit-python-sdk) in your environment. The connector can also run with summaries only.
+The local FIT lap reader uses the Python standard library.
 
 ```sh
-python -m pip install garmin-fit-sdk==21.223.0
 python -B tools/atlas_personal.py
 ```
 
-On Windows, you can also open [Run-Atlas-Personal.cmd](Run-Atlas-Personal.cmd) in the tools folder. It uses the project's Python virtual environment if present.
+On Windows, you can also open [Run-Atlas-Personal.cmd](Run-Atlas-Personal.cmd) in the tools folder. It looks for bundled Python, the project's virtual environment, the Windows Python launcher, then Python on PATH.
 
 1. Create a key in your own [Garmin account settings](https://connect.garmin.com/app/settings/personalApiToken). Use it only if you agree to Garmin's terms.
-2. Enter it at the hidden terminal prompt. Keep the terminal open while the local dashboard loads. The progress bar counts runs as the connector processes them.
+2. Enter it at the hidden terminal prompt. Keep the terminal open while the local dashboard loads. The progress bar shows the number of runs processed and the percentage complete. No activities are uploaded to Run Atlas.
 3. Choose **End session**, then close the terminal or press Ctrl+C. Start the connector again for a fresh session. Revoke a lost key in Garmin Connect.
 
 ### What travels where
@@ -44,20 +45,29 @@ The Python client sends the key to Garmin over HTTPS and exchanges it for a shor
 
 The private dashboard opens at a temporary address on 127.0.0.1. A single-use session identifier authorizes the local browser to read progress and a filtered summary. This identifier expires if unused for two minutes. The server can continue serving local map files for twenty minutes after the last request. Closing the terminal stops it. The local connector sends no personal feed to the public demo and makes no repository changes. City lookup uses local geographic data. No keys, original activities, GPS tracks, heart rate or account identifiers enter the browser feed.
 
-Split coverage depends on available files and Garmin limits. If requests are throttled, some runs may show summaries only. The public **Demo** uses a separate published training log. A private session cannot update it.
+Split coverage depends on available files and Garmin limits. If Garmin throttles or denies split downloads, the dashboard keeps the available summaries. The public **Demo** uses a separate published training log. A private session cannot update it.
+
+## Build the Windows ZIP
+
+Download the [official Python 3.14.11 embeddable package for Windows x64](https://www.python.org/downloads/release/python-31411/). From the repository root, run the packaging tool with a new output filename. It verifies the published SHA-256, sets the local module path, includes the runtime license, and excludes the demo account identifier, public activity feed and publisher.
+
+```sh
+python -B tools/package_atlas.py python-3.14.11-embed-amd64.zip Run-Atlas-Personal-Windows-x64.zip
+```
 
 ## For contributors
 
 Run the connector tests from the repository root with Python and a recent Node.js (22.15 or newer). Tests use synthetic activities and mocked API calls.
 
 ```sh
-python -B -m unittest discover -s tools -p "test_atlas_personal.py"
+python -B -m unittest discover -s tools -p "test_atlas*.py"
 node --test tools/test_fit.cjs
 ```
 
 The [MIT license](License-Atlas-Connector.txt) covers only the new plug-in files listed below. The dashboard, existing Garmin import code, geographic datasets, Garmin services and third-party dependencies are outside this grant.
 
 - [Local connector](atlas_personal.py) and [Windows launcher](Run-Atlas-Personal.cmd)
+- [Local lap reader](atlas_laps.py), [its tests](test_atlas_laps.py) and [packaging tool](package_atlas.py)
 - [Browser FIT and ZIP reader](../run/fit-import.js)
 - [Connector tests](test_atlas_personal.py), [FIT tests](test_fit.cjs) and this guide
 

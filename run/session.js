@@ -138,7 +138,8 @@ function startAtlas() {
       if(task.signal.aborted||!(total>0)) return;
       bar.max=total;
       bar.value=done;
-      msg.textContent=done+' of '+total+(local?' runs synced':' files checked');
+      const label=local?(total===1?'run':'runs'):(total===1?'file':'files');
+      msg.textContent=Math.round(done*100/total)+'% · '+done+' of '+total+' '+label+(local?' synced':' checked');
     };
     try {
       const result=await read(sessionRange,update,task.signal);
