@@ -78,7 +78,7 @@ function homePeriods(dated, days, now) {
       <div class="period-total">${faster} <span>of ${pairs.length} runs</span></div>
       <div class="finish-strip">${pairs.slice(0,18).reverse().map(v => `<i class="${v < 0 ? 'gain' : ''}"></i>`).join('')}</div>
       <div class="period-row">Equal opening and closing blocks</div>
-      <a class="period-note" href="#analysis">Compare splits →</a></section>`;
+      <a class="period-note" href="#analysis?section=comparison">Compare splits →</a></section>`;
   }
   const y = +now.slice(0,4), m = +now.slice(5,7)-1;
   const periods = [
@@ -116,7 +116,7 @@ function homeProfile() {
     <dl><div><dt>Runs</dt><dd>${runs.length}</dd></div><div><dt>Avg pace</dt><dd>${km?clock(time/km):'—'}<span>/km</span></dd></div>
       <div><dt>Time</dt><dd>${(time/3600).toFixed(1)}<span> h</span></dd></div></dl>
     <div class="profile-latest"><span>${latest ? 'Latest activity' : 'Original export'}${places ? ' · '+places+(places===1?' city':' cities'):''}</span>
-      <a href="#data${latest ? '/'+latest.id : ''}">${latest ? label(latest) : 'Explore the archive'} ↗</a></div>
+      <a href="#analysis${latest ? '/'+latest.id : ''}">${latest ? label(latest) : 'Explore the archive'} ↗</a></div>
   </section>`;
 }
 
@@ -230,7 +230,7 @@ function homeList() {
   const items = byDay.filter(r=>r.summary.dist>=minimum);
   if (homeState.offset>=items.length) homeState.offset=0;
   const from = homeState.offset, visible=items.slice(from,from+page);
-  area.innerHTML=`<div class="home-line"><h2>Run log</h2><a href="#data">All data →</a></div>
+  area.innerHTML=`<div class="home-line"><h2>Run log</h2><a href="#analysis?type=all">All runs →</a></div>
     ${day?`<p class="home-note">${homeDaySummary(day,byDay)}</p>`:''}
     <div class="home-list-tools">
       <div class="distance-switch" role="group" aria-label="Minimum distance">
@@ -238,7 +238,7 @@ function homeList() {
       ${day?`<button id="clear-day" aria-label="Show all dates">${day} ×</button>`:`<small>${items.length} runs</small>`}
     </div>
     ${visible.length?`<table><thead><tr><th>Activity</th><th>km</th><th>Time</th><th>Pace /km</th><th class="wide">spm</th></tr></thead>
-    <tbody>${visible.map(r=>`<tr><th scope="row"><a href="#data/${r.id}">${sportIcon(r)}<span class="home-run-label">${activityText(r,' ↗')}</span></a></th><td>${r.summary.dist.toFixed(2)}</td>
+    <tbody>${visible.map(r=>`<tr><th scope="row"><a href="#analysis/${r.id}">${sportIcon(r)}<span class="home-run-label">${activityText(r,' ↗')}</span></a></th><td>${r.summary.dist.toFixed(2)}</td>
       <td>${clock(r.summary.time)}</td><td>${clock(pace(r.summary))}</td><td class="wide">${measureRun(r,'cad')}</td></tr>`).join('')}</tbody>
     </table>`:'<p class="home-note">No runs match these filters.</p>'}
     ${items.length>page?`<div class="home-pager"><span>${from+1}–${from+visible.length} of ${items.length}</span>
@@ -282,7 +282,7 @@ function showHome() {
     ${homeProfile()}
     <div id="journey-card" class="home-card"></div>
     <div class="home-side"><section class="home-card home-best">
-      <div class="home-line"><h2>Personal bests</h2><a href="#analysis">Analysis →</a></div>
+      <div class="home-line"><h2>Personal bests</h2><a href="#analysis?section=records">Analysis →</a></div>
       <dl>${records.map(r=>`<div><dt>${r.dist} km</dt><dd>${clock(r.time)}</dd></div>`).join('')}</dl>
       <p class="home-note">From the original Garmin export.</p>
     </section><div id="home-month">${homeCalendar(days)}</div></div></div>

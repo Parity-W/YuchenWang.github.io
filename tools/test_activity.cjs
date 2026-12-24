@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const app = vm.createContext({sum:values=>values.reduce((a,b)=>a+b,0), clock:String});
-for (const file of ['sport','cities','activity','journey','home']) {
+for (const file of ['sport','cities','activity','journey','home','form','log']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,'..','run',file+'.js'),'utf8'),app);
 }
 const base = {date:'2026-11-01',sport:'run',dist:5,pace:290,laps:[],city:'Hong Kong'};
@@ -128,4 +128,60 @@ test('backfill keeps original synced links separate from historical links',()=>{
   assert.equal(days[2].id,'history_1');
   assert.equal(app.importActivities({version:2,activities:[{dist:1,pace:310,laps:[]}]}).length,1);
   assert.equal(app.importActivities({version:3,activities:[{date:base.date,dist:1,pace:310,laps:[]}]}).length,1);
+});
+
+test('all-run totals and log filters are separate from performance samples',()=>{
+  const list=from({...base,cad:162},{...treadmill,cad:210},{...base,cad:170});
+  app.sourceRuns=()=>list;
+  app.pace=row=>row.time/row.dist;
+  const state=vm.runInContext('logState',app);
+  assert.equal(app.logSelection().length,2);
+  assert.ok(app.logSelection().every(app.performanceRun));
+  state.sport='';
+  assert.equal(app.logSelection().length,3);
+  state.sport='treadmill';
+  assert.equal(app.logSelection()[0].sport,'treadmill');
+  state.sport='performance';
+  assert.match(app.overview(list),/13\.00 <span>km/);
+  const {samples,estimate}=app.formBands(list);
+  assert.equal(estimate,true);
+  assert.equal(samples[0].cad[0],2);
+  assert.equal(samples[0].cad[1],166);
+  assert.equal(samples[0].gct,null);
+  assert.equal(samples[0].stride[0],2);
+  assert.ok(Math.abs(samples[0].stride[1]-(60000/(162*290)+60000/(170*290))/2)<1e-10);
+});
+
+test('pace boundaries and missing samples keep their intended meaning',()=>{
+  assert.deepEqual([239.999,240,270,300,330,360,455].map(app.paceBand),[1,2,3,4,5,6,6]);
+  const {samples}=app.formBands(from(base,treadmill));
+  assert.equal(samples[0].cad,null);
+  assert.equal(samples[0].stride,null);
+  assert.equal(samples[0].gct,null);
+  const archive=app.formBands([{summary:{dist:1,time:249,cad:170,stride:1.41,gct:220}}]);
+  assert.equal(archive.samples[2].stride[1],1.41);
+  assert.equal(archive.samples[2].gct[1],220);
+});
+
+test('Garmin form medians are aggregate only and sparse groups stay blank',()=>{
+  const activities=[...Array(5).fill({...base,cad:169}),treadmill];
+  const summary={stride:[5,1.212],gct:[5,231.5]};
+  const form=[summary,{},{},summary,{},{},{}];
+  const feed={version:4,activities,form};
+  const list=app.importActivities(feed);
+  const {samples,estimate}=app.formBands(list,form);
+  assert.equal(estimate,false);
+  assert.equal(samples[0].stride[1],1.212);
+  assert.equal(samples[3].gct[1],231.5);
+  assert.equal(samples[2].gct,undefined);
+  assert.equal(list[0].summary.gct,undefined);
+  for(const extra of [{gct:231},{stride:1.21}]) {
+    assert.throws(()=>from({...base,...extra}));
+    assert.throws(()=>from({...base,laps:[{dist:1,pace:280,...extra}]}));
+  }
+  for(const bad of [null,[],[summary], [summary,{},{},{},{},{},{}],
+      ...[{gps:[5,231]},{gct:[6,231]},{gct:[4,231]},{gct:[5,231.15]},{gct:[5,720]},
+        {stride:[5,121]},{stride:[5,'1.2']},{stride:[5,1,'xx']}].map(b=>[b,{},{},b,{},{},{}])]) {
+    assert.throws(()=>app.importActivities({...feed,form:bad}));
+  }
 });

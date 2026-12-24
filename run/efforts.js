@@ -6,6 +6,7 @@ const AtlasEfforts = (() => {
   const positive = n => Number.isFinite(n) && n > 0;
 
   function best(run, km) {
+    if (run?.sport === 'treadmill') return null;
     const laps = run?.laps, distance = run?.summary?.dist;
     if (!Array.isArray(laps) || laps.length < km || !positive(distance)) return null;
 
@@ -38,8 +39,9 @@ const AtlasEfforts = (() => {
 
   // Treat each other activity as one observation, regardless of its duration.
   function baseline(runs, run) {
+    if (run.sport === 'treadmill') return {count: 0, pace: null};
     const distance = run.summary.dist;
-    const paces = runs.filter(r => r.id !== run.id && r.summary.dist >= distance * .85 &&
+    const paces = runs.filter(r => r.sport !== 'treadmill' && r.id !== run.id && r.summary.dist >= distance * .85 &&
       r.summary.dist <= distance * 1.15).map(r => r.summary.time / r.summary.dist)
       .filter(positive).sort((a,b) => a-b);
     const n = paces.length;

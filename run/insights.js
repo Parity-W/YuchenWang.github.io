@@ -3,13 +3,13 @@
 let effortDistance = 5, effortSource = '';
 function showEfforts() {
   const section = document.getElementById('best-efforts');
-  const pool = sourceRuns(effortSource);
+  const pool = sourceRuns(effortSource).filter(performanceRun);
   const rankings = [1,3,5,10].map(km => ({km, rows: AtlasEfforts.rank(pool,km)}));
   const {rows} = rankings.find(item => item.km === effortDistance);
   section.innerHTML = `<div class="tools">
       <h2>Best efforts</h2>
       <select id="effort-source" aria-label="Best efforts source">
-       ${option('', completeHistory?'All runs':'All sources',effortSource)}${option('sync','Garmin',effortSource)}${option('archive','Original export',effortSource)}
+       ${option('', completeHistory?'Garmin':'All sources',effortSource)}${completeHistory?'':option('sync','Garmin',effortSource)}${option('archive','Original export',effortSource)}
       </select>
     </div>
     <div class="effort-cards" role="group" aria-label="Best effort distance">
@@ -18,16 +18,17 @@ function showEfforts() {
         <span>${rows.length} ${rows.length === 1 ? 'run' : 'runs'}</span>
       </button>`).join('')}
     </div>
-    ${rows.length ? `<table class="rankings">
+    ${rows.length ? `<div class="ranking-list"><table class="rankings">
       <thead><tr><th>Run</th><th>Laps</th><th>Time</th><th>Pace /km</th><th>Gap</th></tr></thead>
       <tbody>${rows.map(({run,start,end,time},i) => `<tr ${i >= 3 ? 'hidden' : ''}>
-        <th scope="row"><a href="#data/${run.id}/${start}-${end}">${activityTitle(run)} <span class="jump" aria-hidden="true">↗</span></a></th>
+        <th scope="row"><a href="#analysis/${run.id}/${start}-${end}">${activityTitle(run)} <span class="jump" aria-hidden="true">↗</span></a></th>
         <td>${start === end ? start : start+'–'+end}</td><td>${clock(time)}</td>
         <td>${clock(time/effortDistance)}</td><td>${i ? '+'+clock(time-rows[0].time) : '—'}</td>
-      </tr>`).join('')}</tbody></table>` : `<p>No qualifying ${effortDistance} km efforts in this selection.</p>`}
-    ${rows.length > 3 ? `<button id="all-efforts" aria-expanded="false">Show all ${rows.length} efforts</button>` : ''}
-    <p class="note">Fastest ${effortDistance} km per run using consecutive, exact 1 km laps. ${rows.length} of ${pool.length} runs qualify.
-      Runs with a distance mismatch over 5% are excluded. A faster stretch between lap markers may be missed. See personal bests below for the original records.</p>`;
+      </tr>`).join('')}</tbody></table></div>` : `<p>No qualifying ${effortDistance} km efforts in this selection.</p>`}
+    <div class="effort-footer">
+      ${rows.length > 3 ? `<button id="all-efforts" aria-expanded="false">Show all ${rows.length} efforts</button>` : ''}
+      <details><summary>Scoring</summary><p>One result per run, using consecutive 1 km laps. A difference over 5% between the lap and run distances excludes a run. The fastest stretch may fall between lap markers.</p></details>
+    </div>`;
   const source = document.getElementById('effort-source');
   source.onchange = () => {
     effortSource = source.value;
@@ -61,7 +62,11 @@ let paceTarget = '5:00';
 let comparisonChoice;
 function showBenchmark(run) {
   const host = document.getElementById('benchmark');
-  const pool = completeHistory && !run.synced ? training.activities : runs;
+  if(!performanceRun(run)) {
+    host.innerHTML='<p class="note">Treadmill distance and time count toward totals. Performance comparisons exclude treadmill runs.</p>';
+    return;
+  }
+  const pool = (completeHistory && !run.synced ? training.activities : runs).filter(performanceRun);
   const baseline = AtlasEfforts.baseline(pool,run);
   const distance = run.summary.dist;
   const range = (distance*.85).toFixed(2)+'–'+(distance*1.15).toFixed(2)+' km';
@@ -123,7 +128,7 @@ function showBenchmark(run) {
         </button>`).join('')}
       </div>
       <div class="gap-scale"><span>Lap 1</span><span>Ahead ↑ &nbsp; Behind ↓</span><span>${points.length > 1 ? 'Lap '+points.length : ''}</span></div>
-      ${peer ? `<p class="note">Compared through ${points.length} matching laps from the start. <a href="#data/${peer.id}">View ${label(peer)} →</a></p>` : ''}`;
+      ${peer ? `<p class="note">Compared through ${points.length} matching laps from the start. <a href="#analysis/${peer.id}">View ${label(peer)} →</a></p>` : ''}`;
     const output = chart.querySelector('output');
     for (const [i,button] of chart.querySelectorAll('button').entries()) {
       button.onfocus = button.onpointerenter = () => { output.textContent = caption(points[i]); };

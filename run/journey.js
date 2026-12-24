@@ -302,7 +302,7 @@ function drawJourney(host,regions) {
       (region.cities.length?' in '+region.cities.map(p=>p.name).join(', '):''));
     highlight=-1;
     info.innerHTML=region.cities.map((p,i)=>
-      `<a href="#data?city=${encodeURIComponent(p.name)}" data-place="${i}">
+      `<a href="#analysis?city=${encodeURIComponent(p.name)}" data-place="${i}">
         <b>${p.name} ↗</b><span>${runCount(p.count)}</span><strong>${p.km.toFixed(2)} km</strong></a>`
     ).join('')||'<span class="home-note">No runs with a verified city in this region.</span>';
     for(const [i,a] of [...info.querySelectorAll('a')].entries()) {

@@ -1,0 +1,167 @@
+/* The overview and performance summaries have separate scopes from log filters. */
+main[data-view="analysis"] { --gutter: clamp(12px,1.3vw,18px); padding-top: var(--gutter); }
+.analysis-title,.analysis-scope,.tread-share,.form-footer,.effort-footer,.profile-label,.log-summary {
+  display:flex;align-items:center;gap:12px;
+}
+.analysis-title,.profile-label,.form-footer,.effort-footer { justify-content:space-between; }
+.analysis-title { margin-bottom:12px; }
+.analysis-title h1 { font-size:1.6rem; }
+.analysis-title a { font-weight:650;font-size:.9rem; padding:.3rem 0 .3rem 1rem; }
+#overview .overview { margin:0;padding:20px clamp(20px,2vw,30px);border-radius:16px; }
+#overview .mileage { font-size:clamp(2.6rem,4.4vw,3.75rem);margin:4px 0 9px; }
+#overview .summary-metrics dd { margin-top:0; font-size:clamp(1.05rem,1.5vw,1.3rem); }
+.tread-share { margin-top:12px;color:#cbdfd7; border-top:1px solid #ffffff30;padding-top:10px;font-size:.78rem; }
+.tread-share a { color:var(--lime);font-weight:600; }
+.tread-share a:hover {text-decoration:underline;}
+.share-track {flex:1;height:5px;border-radius:5px;background:#ffffff38;overflow:hidden;}
+.share-track i {display:block;height:100%;background:var(--lime);}
+#overview .chart-body { margin:16px 0 5px; }
+#overview .bars { height:88px; }
+.chart-scope {font-size:.74rem;color:#cbdfd7;text-align:right;margin-top:4px;}
+.analysis-scope {margin:var(--gutter) 0 10px;flex-wrap:wrap;gap:5px 14px;}
+.analysis-scope span {font-size:.83rem;color:var(--muted);}
+main[data-view="analysis"] h2 {font-size:1.15rem;letter-spacing:-.035em;}
+main[data-view="analysis"] .chart-head h2 {font-size:1rem; }
+.performance-panels {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:var(--gutter);}
+main[data-view="analysis"] .panel {margin:0;padding:clamp(14px,1.4vw,21px);border-radius:16px;min-width:0;}
+.performance-panels .tools {margin:0 0 12px;gap:6px;}
+.performance-panels .tools select {font-size:.81rem;min-height:32px;padding:4px 6px;}
+.form-cards,#best-efforts .effort-cards {display:grid;gap:7px;margin:0;}
+.form-cards {grid-template-columns:repeat(3,minmax(0,1fr));}
+.form-cards button,#best-efforts .effort-cards button {
+  background:var(--paper);padding:9px 10px;border-radius:10px;line-height:1.15;
+  text-align:left;border:1px solid transparent;
+}
+.form-cards button:hover,#best-efforts .effort-cards button:hover {border-color:var(--accent);}
+.form-cards strong,#best-efforts .effort-cards strong {
+  display:block;font-size:clamp(1.18rem,1.75vw,1.6rem);letter-spacing:-.045em;
+  line-height:1.15;margin:3px 0;
+}
+.form-cards button span,#best-efforts .effort-cards span {font-size:.77rem;color:var(--muted);}
+.form-cards small {display:inline;font-size:.68em;color:inherit;letter-spacing:0;}
+.form-cards button[aria-pressed=true],#best-efforts .effort-cards button[aria-pressed=true] {background:var(--forest);color:white;}
+.form-cards [aria-pressed=true] span,#best-efforts .effort-cards [aria-pressed=true] span {color:var(--lime);}
+#dynamics,#best-efforts {display:flex;flex-direction:column;}
+.profile-label {font-size:.78rem;color:var(--muted);margin:16px 0 10px;}
+.profile-label b {font-weight:650;color:var(--ink);font-size:.88rem;}
+.pace-profile {position:relative;height:100px;display:flex;margin:6px 0 29px;}
+.pace-profile svg {inset:0;width:100%;height:100%;position:absolute;}
+.pace-profile path {vector-effect:non-scaling-stroke;}
+.pace-profile .guides {stroke:#cedccf;stroke-dasharray:3 5;}
+.pace-profile .trend {stroke:var(--accent);stroke-width:2;}
+.pace-profile button {position:relative;padding:0;background:none;border:none;flex:1;color:var(--forest);font-size:.82rem;}
+.pace-profile i,.pace-profile strong,.pace-profile small {position:absolute;left:50%;transform:translateX(-50%);}
+.pace-profile i {width:11px;height:11px;border:2px solid var(--forest);background:var(--lime);border-radius:50%;top:calc(var(--pos) - 5.5px);}
+.pace-profile strong {top:calc(var(--pos) - 24px);line-height:1.2;background:var(--card);border-radius:3px;padding:1px 2px;}
+.pace-profile small {top:100%;font:500 .73rem/1.2 var(--mono);width:100%;letter-spacing:-.045em;}
+.pace-profile button:is(:focus,:hover) {background:#39867412;}
+.pace-profile button:is(:focus,:hover) i {background:var(--forest);box-shadow:0 0 0 4px #82bd8355;}
+.profile-empty {margin:20px auto;font-size:.9rem;color:var(--muted);}
+.profile-empty button {display:block;margin-top:12px;}
+.form-footer,.effort-footer {align-items:baseline;margin-top:auto;flex-wrap:wrap;gap:0 10px;font-size:.8rem;color:var(--muted);}
+.form-footer summary,.effort-footer summary {font-size:.8rem;padding:6px 0;}
+.performance-panels:has(details[open]) {align-items:start;}
+.form-footer details[open],.effort-footer details[open] {width:100%;}
+.form-footer details p,.effort-footer details p {font-size:.82rem;margin:2px 0 5px;}
+.ranking-list {max-height:390px;overflow-y:auto;margin:9px 0 5px;}
+.ranking-list thead th {position:sticky;top:0;background:var(--card);z-index:1;}
+.performance-panels:has(#all-efforts[aria-expanded=true]) {align-items:start;}
+#best-efforts .rankings {margin:0;font-size:.85rem;line-height:1.3;}
+.rankings th,.rankings td {padding:8px 5px;}
+.rankings th a {margin:-6px 0;padding:6px 0;}
+.rankings th:first-child {padding-left:0;}
+.rankings th:last-child,.rankings td:last-child {padding-right:0;}
+.rankings thead th {font-size:.67rem;}
+#all-efforts {font-size:.8rem;font-weight:600;margin:0;padding:6px 0;min-height:0;border:none;color:var(--accent);background:none;}
+#all-efforts:hover {text-decoration:underline;}
+.deep-dives {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;
+  background:var(--card);border:1px solid var(--line);border-radius:13px;margin:var(--gutter) 0;
+}
+.deep-dives>details {min-width:0;padding:0 18px;}
+.deep-dives>details + details {border-left:1px solid var(--line);}
+.deep-dives>details>summary {font-size:.9rem;padding:13px 0;}
+.deep-dives>details>summary span {font-size:.78rem;float:right;color:var(--muted);font-weight:500;margin-top:2px;}
+.deep-dives:has(>details[open]) {display:block;}
+.deep-dives:has(>details[open])>details + details {border-left:0;border-top:1px solid var(--line);}
+.deep-dives>details[open] {padding-bottom:14px;}
+.deep-dives>details[open]>summary {border-bottom:1px solid var(--line);margin-bottom:12px;}
+#run-log,#best-efforts,.deep-dives details { scroll-margin-top:10px; }
+#run-log .log-heading {margin-bottom:12px;}
+.log-summary {font-size:.82rem;color:var(--muted);gap:8px;flex-wrap:wrap;margin-top:2px;}
+.log-summary #result-count {margin:0;font-weight:650;color:var(--forest);}
+.log-summary #selection-totals:not(:empty) {border-left:1px solid var(--line);padding-left:8px;}
+.log-controls {margin-bottom:12px;}
+@media(min-width:851px) {
+  #run-log .lookup {flex:1;max-width:none;}
+  #run-log select {flex:0 1 16%;min-width:0;}
+}
+@media(max-width:1100px) {
+  .deep-dives>details>summary span {display:none;}
+  .form-cards button,#best-efforts .effort-cards button {padding:8px 6px;}
+  .pace-profile small {font-size:.65rem;}
+  .rankings .activity-place {display:block;font-weight:500;color:var(--muted);}
+  .rankings .activity-divider,.rankings .jump {display:none;}
+  #best-efforts .rankings {font-size:.8rem;}
+  .rankings td,.rankings th {padding:5px 3px;}
+  .rankings thead th {font-size:.6rem;}
+  .rankings th a {padding:4px 0;margin:-4px 0;}
+  .form-cards button span,#best-efforts .effort-cards span {font-size:.72rem;}
+}
+@media(max-width:950px) {
+  .performance-panels {grid-template-columns:minmax(0,1fr);}
+  .share-track {display:none;}
+  .tread-share {justify-content:space-between;flex-wrap:wrap;gap:4px;}
+  .form-cards button,#best-efforts .effort-cards button {padding:9px;}
+  .rankings .activity-place {display:inline;color:inherit;}
+  .rankings .activity-divider {display:inline;}
+  .rankings td,.rankings th {padding:9px 4px;}
+}
+@media(max-width:720px) {
+  #overview .overview {padding:16px;gap:12px;}
+  #overview .summary-metrics dd {font-size:1rem;}
+  #overview .bars {height:70px;}
+  #overview .history {padding-top:12px;}
+  .tread-share {font-size:.74rem;}
+  .chart-scope {font-size:.67rem;text-align:center;margin-top:1px;}
+  .deep-dives {display:block;}
+  .deep-dives>details + details {border-left:0;border-top:1px solid var(--line);}
+  .deep-dives>details>summary span {display:block;}
+  .analysis-title {margin-bottom:9px;}
+  main[data-view="analysis"] h2 {font-size:1.05rem;}
+  .analysis-scope span {font-size:.76rem;}
+  .form-cards button,#best-efforts .effort-cards button {padding:8px 4px;text-align:center;}
+  .rankings .activity-divider {display:none;}
+  .rankings .activity-place {display:block;color:var(--muted);}
+  #run-log .log-actions {gap:8px;}
+  #run-log .log-heading {position:relative;display:block;}
+  #run-log .log-actions {position:absolute;top:0;right:0;}
+  #run-log .log-summary {padding-top:10px;}
+  #run-log .log-actions button {min-height:31px;font-size:.76rem;}
+  #run-log .log-controls {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #run-log .lookup {grid-column:1/-1;}
+}
+@media(max-width:505px) {
+  .pace-profile small {max-width:4em;font-size:.68rem;}
+  .pace-profile {margin-bottom:37px;height:89px;}
+  .form-footer,.profile-label,.profile-label b {font-size:.72rem;}
+  .form-cards,.effort-cards {gap:4px;}
+  .form-cards button span,#best-efforts .effort-cards span {font-size:.66rem;}
+  .form-cards strong,#best-efforts .effort-cards strong {font-size:1.07rem;}
+  #best-efforts .rankings {font-size:.75rem;}
+  .rankings .sport-icon {display:none;}
+  .analysis-scope {justify-content:space-between;}
+  #selection-totals {font-size:.75rem;}
+}
+@media(max-width:390px) {
+  main[data-view="analysis"] .panel,#overview .overview {padding:11px;}
+  #overview .summary-metrics dd {font-size:.91rem;}
+  main[data-view="analysis"] .chart-head h2 {font-size:.79rem;}
+  .tread-share {font-size:.69rem;}
+  .form-cards strong,#best-efforts .effort-cards strong {font-size:.98rem;}
+  #best-efforts .effort-cards {gap:3px;}
+  .deep-dives>details {padding-inline:10px;}
+  .performance-panels .tools select {font-size:.74rem;max-width:39%;}
+  .rankings td,.rankings th {padding:6px 2px;}
+  .rankings thead th {font-size:.55rem;}
+}

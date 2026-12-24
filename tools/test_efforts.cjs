@@ -23,6 +23,15 @@ test('ranks the fastest overlapping window from each run, preserving lap numbers
   assert.deepEqual(rank(runs, 10), []);
 });
 
+test('treadmill laps never rank, even if faster, and remain in the source log', () => {
+  const treadmill = {...activity([160,165,170]), sport:'treadmill'};
+  const track = {...activity([210,215,220]), sport:'track'};
+  const runs = [treadmill, track];
+  assert.deepEqual(rank(runs, 3), [{run:track, start:1, end:3, time:645}]);
+  assert.deepEqual(rank([treadmill], 1), []);
+  assert.deepEqual(runs, [treadmill, track]);
+});
+
 test('equal times keep the first window and input run order', () => {
   const a = activity([210, 210, 210, 210]), b = activity([220, 210, 200]);
   assert.deepEqual(rank([a, b], 3), [a, b].map(run => ({run, start: 1, end: 3, time: 630})));
@@ -69,6 +78,15 @@ test('similar pace uses a median, excluding the current run and requiring three 
   assert.deepEqual(baseline(samples.slice(0,3), samples[0]),{count:2,pace:null});
   assert.deepEqual(baseline(samples.slice(0,5), samples[0]),{count:3,pace:240});
   assert.deepEqual(baseline(samples, samples[0]),{count:4,pace:225});
+});
+
+test('treadmill runs are excluded as both pace references and subjects', () => {
+  const runs = [180,240,270,280,300].map((pace,id) => ({
+    id, sport:id === 0 ? 'treadmill' : 'run', summary:{dist:5,time:5*pace}
+  }));
+  assert.deepEqual(baseline(runs,runs[0]), {count:0,pace:null});
+  assert.deepEqual(baseline(runs,runs[1]), {count:3,pace:280});
+  assert.deepEqual(baseline(runs.slice(0,4),runs[1]), {count:2,pace:null});
 });
 
 test('target pace accepts valid minute and second fields', () => {

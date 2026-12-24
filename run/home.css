@@ -1,6 +1,4 @@
 /* Independent columns keep the calendar and map close to the profile. */
-body:has(main[data-view="home"]) .mast, main[data-view="home"] { width: min(1352px,94%); }
-body:has(main[data-view="home"]) .mast { min-height: 64px; }
 main[data-view="home"] { --space: clamp(16px,1.65vw,24px); padding-top: var(--space); }
 .home-layout { display: grid; grid-template-columns: minmax(0,1fr) clamp(330px,27vw,380px); gap: var(--space); align-items: start; }
 .home-left, .home-right, .home-side { display: grid; gap: var(--space); min-width: 0; grid-template-columns: minmax(0,1fr); }

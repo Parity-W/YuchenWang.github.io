@@ -3,6 +3,7 @@
 const main = document.querySelector('main');
 let runs = training.activities;
 let completeHistory = false;
+let formSummary;
 // The original spreadsheet is a reference copy. It may overlap Garmin history.
 function allRecords() { return completeHistory ? [...runs,...training.activities] : runs; }
 function sourceRuns(source) {
@@ -93,7 +94,7 @@ const full = run => {
   if (splits.length === run.laps.length) return splits;
   return splits.length === run.laps.length-1 && run.laps.at(-1).dist < length ? splits : [];
 };
-const comparable = () => runs.filter(r => full(r).length >= 2);
+const comparable = () => runs.filter(r => performanceRun(r) && full(r).length >= 2);
 function measureRun(r, key) {
   const value = r.summary[key] ?? weighted(r.laps,key);
   return Number.isFinite(value) ? Math.round(value) : '—';
@@ -132,7 +133,7 @@ function showSplits() {
   if (!current) {
     main.innerHTML = `<section class="panel"><h2>${awaitingFeed ? 'Loading activity…' : 'Run unavailable'}</h2>
       <p id="sync-state" role="status">${syncStatus}</p>
-      <a class="data-back" href="#data">← Back to Data</a></section>`;
+      <a class="data-back" href="#analysis?section=log">← Back to Analysis</a></section>`;
     return;
   }
   const r = current, s = r.summary;
@@ -162,7 +163,7 @@ function showSplits() {
        ${distanceMismatch(r) ? 'The difference exceeds 5%, so this run is excluded from split comparisons.' : ''}` : '';
   main.innerHTML = `<div class="activity-heading">
       <div class="activity-actions">
-        <a class="data-back" href="#data">← Back to Data</a>
+        <a class="data-back" href="#analysis?section=log">← Back to Analysis</a>
       </div>
       <h1>${sportIcon(r)}<span id="run-title">${label(r)}</span></h1>
     </div>
@@ -174,7 +175,7 @@ function showSplits() {
         ${rows ? `<select aria-label="Split metric" id="metric">${metrics.map(x => option(x.key,x.name+' ('+x.unit+')',metric)).join('')}</select>` : ''}
       </div>
       <section id="benchmark" aria-label="Pacing context"></section>
-      ${effort ? `<p class="effort-note">Highlighted · ${end-start+1} km in ${clock(effort.time)} · ${start === end ? 'Lap '+start : 'Laps '+start+'–'+end} <a href="#analysis">Back to best efforts →</a></p>` : ''}
+      ${effort ? `<p class="effort-note">Highlighted · ${end-start+1} km in ${clock(effort.time)} · ${start === end ? 'Lap '+start : 'Laps '+start+'–'+end} <a href="#analysis?section=efforts">Back to best efforts →</a></p>` : ''}
       ${rows ? `<p class="note">${difference} Open a split for all readings. ${values.length ? 'Dots compare equal splits, from '+(m.type==='pace' ? clock(low) : +low.toFixed(2))+' to '+(m.type==='pace' ? clock(high) : +high.toFixed(2))+' '+m.unit+'.' : ''}</p>
       <div class="split-head"><span>Lap</span><span>km</span><span>${r.synced ? 'Σ km' : 'Elapsed'}</span><span></span><span>${m.unit}</span></div>
       ${rows}
@@ -185,7 +186,7 @@ function showSplits() {
       <p class="note" id="source" role="status">${r.source}${r.synced ? '' : ' · Dates stay in this browser.'}</p>
     </div>`;
   showBenchmark(r);
-  document.getElementById('run').onchange = e => location.hash = 'data/' + e.target.value;
+  document.getElementById('run').onchange = e => location.hash = 'analysis/' + e.target.value;
   if (!r.laps.length) return;
   document.getElementById('metric').onchange = e => {
     metric = e.target.value;
@@ -197,7 +198,7 @@ function showSplits() {
     else delete dates[r.id];
     document.getElementById('run-title').textContent = label(r);
     document.getElementById('run').selectedOptions[0].textContent = runOption(r);
-    document.title = label(r)+' · Data · Run Atlas';
+    document.title = label(r)+' · Analysis · Run Atlas';
     try { localStorage.setItem(dateKey,JSON.stringify(dates)); }
     catch { document.getElementById('source').textContent = 'Storage unavailable. This date will last only until reload.'; }
   };
@@ -229,21 +230,22 @@ function compare(r, key) {
   };
 }
 function pacing(key) {
-  const pool = ['hr','power'].includes(key) ? training.activities : runs;
+  const archive = ['hr','power','stride','gct'].includes(key);
+  const pool = (archive ? training.activities : runs).filter(performanceRun);
   const rows = pool.filter(r => full(r).length>=2)
     .map(r => compare(r,key));
   const range = Math.max(...rows.map(row => Number.isFinite(row.change) ? Math.abs(row.change) : 0)) || 1;
   const available = rows.filter(row => Number.isFinite(row.change)).length;
-  const unit = {pace:'s/km',hr:'bpm',cad:'spm',power:'W'}[key];
+  const unit = {pace:'s/km',hr:'bpm',cad:'spm',power:'W',stride:'m',gct:'ms'}[key];
   document.getElementById('comparison').innerHTML = `<table>
     <thead><tr><th>Run</th><th>Blocks</th><th>Δ ${unit}</th><th>Pace CV</th></tr></thead>
     <tbody>${rows.map(({r,count,change,cv},i) => `<tr ${i >= 8 ? 'hidden' : ''}>
-      <th scope="row"><a href="#data/${r.id}">${activityTitle(r)}</a></th>
+      <th scope="row"><a href="#analysis/${r.id}">${activityTitle(r)}</a></th>
       <td>2 × ${+(count*r.laps[0].dist).toFixed(2)} km</td>
       <td>${Number.isFinite(change) ? `<div class="delta"><span><i style="width:${50*Math.abs(change)/range}%;${change < 0 ? 'right:50%' : 'left:50%'}"></i></span>${signed(change,1)}</div>` : '—'}</td>
       <td>${cv.toFixed(1)}%</td></tr>`).join('')}</tbody></table>
       ${rows.length > 8 ? `<button id="expand-pacing" aria-expanded="false">Show all ${rows.length} runs</button>` : ''}
-      <p class="note">${available} of ${pool.length} ${pool===runs?'runs':'archived runs'} have both blocks for this metric. Δ = last block minus first. ${key === 'pace' ? 'Negative means a faster finish.' : 'Block averages are weighted by time.'}
+      <p class="note">${available} of ${pool.length} ${archive?'archived runs':'runs'} have both blocks for this metric. Δ = last block minus first. ${key === 'pace' ? 'Negative means a faster finish.' : 'Block averages are weighted by time.'}
       Blocks cover equal distances, skipping partial laps and any unpaired middle lap.
       Pace CV is the standard deviation of all full-split paces divided by their mean. Lower values mean steadier pacing.</p>`;
   const more = document.getElementById('expand-pacing');
@@ -258,7 +260,8 @@ function pacing(key) {
 
 // Use one session at a time so that between-run differences do not drive the slope.
 function formPlot() {
-  const r = allRecords().find(a => a.id === document.getElementById('form-run').value);
+  const r = allRecords().find(a => performanceRun(a) && a.id === document.getElementById('form-run').value);
+  if(!r) return;
   const select = document.getElementById('form-metric');
   for (const item of select.options) item.disabled = r.synced && item.value !== 'cad';
   if (r.synced) select.value = 'cad';
@@ -300,32 +303,52 @@ function showAnalysis() {
   const mx = mean(x), my = mean(y);
   const b = sum(x.map((v,i) => (v-mx)*(y[i]-my))) / sum(x.map(v => (v-mx)**2));
   const predict = d => Math.exp(my + b*(Math.log(d)-mx));
-  const tens = comparable().filter(r => r.group === '10K' && full(r).length === 10 && Math.abs(r.laps[0].dist-1)<.01).map(r => compare(r,'pace')).sort((a,b) => a.cv-b.cv);
+  const splits=comparable();
+  const tens = splits.filter(r => r.group === '10K' && full(r).length === 10 && Math.abs(r.laps[0].dist-1)<.01).map(r => compare(r,'pace')).sort((a,b) => a.cv-b.cv);
   const steady = tens[0];
-  const initial = comparable().find(r => r.synced && full(r).filter(l => Number.isFinite(l.cad)).length >= 2) || steady?.r || comparable()[0];
+  const pool=runs.filter(performanceRun);
+  const formRuns=allRecords().filter(r=>performanceRun(r)&&full(r).length>=2);
+  const initial = splits.find(r => r.synced && full(r).filter(l => Number.isFinite(l.cad)).length >= 2) || steady?.r || formRuns[0];
   const choices = [...new Set([...records.map(p => p.dist), ...training.targets.filter(d => d > 22)])];
-  main.innerHTML = `<section class="panel" id="best-efforts"></section>
-    <div class="panel"><div class="tools">
-      <h2>First vs last</h2>
-      <select aria-label="Comparison metric" id="compare">
-        <option value="pace">Pace</option><option value="hr">Heart rate</option>
-        <option value="cad">Cadence</option><option value="power">Power</option>
-      </select>
+  main.innerHTML = `<div class="analysis-title">
+      <h1>Analysis</h1>
+      <a href="#analysis?section=log">Run log ↓</a>
     </div>
-    <p class="note">${comparable().length} of ${runs.length} runs have comparable splits. ${steady ? `Of ${tens.length} 10K runs with ten 1 km splits, <b>${label(steady.r)}</b> had the steadiest splits. Its second 5 km was ${Math.abs(Math.round(steady.change*steady.count))} seconds ${steady.change < 0 ? 'faster' : 'slower'} than its first.` : ''}</p>
-    <div id="comparison"></div>
-    <details ${initial ? '' : 'hidden'}>
-      <summary>Running form vs pace</summary>
+    <div id="overview">${overview(runs)}</div>
+    <div class="analysis-scope"><h2>Performance</h2><span>${pool.length} runs · Treadmill excluded</span></div>
+    <div class="performance-panels">
+      <section class="panel" id="dynamics"></section>
+      <section class="panel" id="best-efforts"></section>
+    </div>
+    <div class="deep-dives">
+    <details id="comparison-panel">
+      <summary>Split comparison <span>${splits.length} runs</span></summary>
       <div class="tools">
-        <select id="form-run" aria-label="Run for form comparison">${runOptions(allRecords().filter(r=>full(r).length>=2),initial?.id)}</select>
+        <h2>First vs last</h2>
+        <select aria-label="Comparison metric" id="compare">
+          <option value="pace">Pace</option><option value="cad">Cadence</option>
+          <optgroup label="Original export only">
+            <option value="stride">Step length</option><option value="gct">Ground contact time</option>
+            <option value="hr">Heart rate</option><option value="power">Power</option>
+          </optgroup>
+        </select>
+      </div>
+      ${steady ? `<p class="note">Steadiest of ${tens.length} 10K runs with ten 1 km splits · <a href="#analysis/${steady.r.id}">${label(steady.r)}</a>. The second 5 km was ${Math.abs(Math.round(steady.change*steady.count))} seconds ${steady.change < 0 ? 'faster' : 'slower'}.</p>` : ''}
+      <div id="comparison"></div>
+    </details>
+    <details id="form-panel" ${initial ? '' : 'hidden'}>
+      <summary>Form vs pace <span>By split</span></summary>
+      <div class="tools">
+        <select id="form-run" aria-label="Run for form comparison">${runOptions(formRuns,initial?.id)}</select>
         <select id="form-metric" aria-label="Form metric">${training.metrics.filter(m => ['cad','stride','gct','vr','power','hr'].includes(m.key))
           .map(m => option(m.key,m.name+' ('+m.unit+')','cad')).join('')}</select>
       </div>
+      <p class="note">Garmin splits show cadence. Choose an original export for recorded step length, ground contact time and other split metrics.</p>
       <div id="form-chart"></div>
     </details>
-    </div>
-    <section class="panel">
-      <h2>Personal bests</h2>
+    <details id="records-panel">
+      <summary>Personal bests <span>Race estimate</span></summary>
+      <h2>Original records</h2>
       <table><thead><tr><th>Distance</th><th>Time</th><th>/ km</th><th>vs fit</th></tr></thead>
       <tbody>${records.map(p => `<tr><th scope="row">${p.dist} km</th><td>${clock(p.time)}</td>
         <td>${clock(pace(p))}</td><td>${signed(p.time-predict(p.dist))} s</td></tr>`).join('')}</tbody></table>
@@ -340,7 +363,12 @@ function showAnalysis() {
         <p>These efforts come from different dates and conditions. This curve describes the records.
         It cannot measure current fitness. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5000509/" target="_blank" rel="noopener noreferrer">Race prediction limits ↗</a></p>
       </details>
-    </section>`;
+    </details>
+    </div>
+    <section id="run-log" class="panel log-panel" aria-label="Run log"></section>`;
+  drawHistory(pool);
+  showDynamics(pool);
+  showLog();
   document.getElementById('form-run').onchange = formPlot;
   document.getElementById('form-metric').onchange = formPlot;
   if (initial) formPlot();
@@ -356,47 +384,60 @@ function showAnalysis() {
   update();
 }
 
-// The combined Data tab accepts old log, session and split bookmarks.
-function render() {
+// Preserve bookmarks from the old Data, Log and Splits tabs.
+function render(navigating=false, firstFeed=false) {
   const [path,params] = location.hash.slice(1).split('?');
   const [name, id] = path.split('/');
-  if (name==='data' && !id && params) {
-    const link=new URLSearchParams(params), city=link.get('city');
-    if(city && Object.hasOwn(cityCenters,city)) Object.assign(logState,logDefaults,{query:city});
-    if(link.get('type')==='treadmill') Object.assign(logState,logDefaults,{sport:'treadmill'});
-  }
   if (name === 'content') return main.focus();
   if (main.dataset.view === 'home') leaveHome();
-  const views = {home:showHome, data:showLog, analysis:showAnalysis, share:showRoutes};
-  const alias = {log:'data', splits:'data', session:'data', lab:'analysis', models:'analysis'};
-  const page = Object.hasOwn(views,name) ? name : Object.hasOwn(alias,name) ? alias[name] : 'home';
-  const detail = page === 'data' && (id || name === 'splits' || name === 'session');
+  const page = ['analysis','data','log','splits','session','lab','models'].includes(name) ? 'analysis' :
+    name==='share' ? 'share' : 'home';
+  const detail = page==='analysis' && (id || name==='splits' || name==='session');
+  const link=new URLSearchParams(params), city=link.get('city'), type=link.get('type');
+  let section=link.get('section');
   if (detail) current = id ? allRecords().find(r => r.id === id) : current || runs[0];
+  else if(page==='analysis') {
+    if(city && Object.hasOwn(cityCenters,city)) {
+      Object.assign(logState,logDefaults,{sport:'',query:city});
+      section='log';
+    } else if(type==='treadmill'||type==='all'||name==='log'||name==='data') {
+      Object.assign(logState,logDefaults,{sport:type==='treadmill'?'treadmill':''});
+      section='log';
+    } else if(navigating && !params) Object.assign(logState,logDefaults);
+  }
   for (const link of document.querySelectorAll('.primary-nav a')) {
     if (link.hash === '#' + page) {
       link.setAttribute('aria-current','page');
-      document.title = detail && current ? label(current)+' · Data · Run Atlas' :
+      document.title = detail && current ? label(current)+' · Analysis · Run Atlas' :
         link.textContent + ' · Run Atlas';
     } else link.removeAttribute('aria-current');
   }
-  main.dataset.view = page;
-  if (detail) showSplits();
-  else views[page]();
-}
-window.addEventListener('hashchange', () => {
-  render();
-  if (location.hash !== '#content') {
+  main.dataset.view = detail ? 'data' : page;
+  if(detail) showSplits();
+  else if(page==='analysis') showAnalysis();
+  else if(page==='share') showRoutes();
+  else showHome();
+  if(navigating) {
     main.focus({preventScroll:true});
     window.scrollTo({top:0,behavior:'instant'});
   }
-});
+  if(page==='analysis' && !detail && section) {
+    const ids={log:'run-log',efforts:'best-efforts',comparison:'comparison-panel',records:'records-panel'};
+    const target=Object.hasOwn(ids,section) && document.getElementById(ids[section]);
+    if(target) {
+      if(target.tagName==='DETAILS') target.open=true;
+      if(navigating || firstFeed) target.scrollIntoView({block:'start'});
+    }
+  }
+}
+window.addEventListener('hashchange',()=>render(true));
 document.querySelector('.skip-link').onclick = e => { e.preventDefault(); main.focus(); };
 
 // Only the CI-filtered public feed is read here. No Garmin credentials in the browser.
 const feedURL = 'https://raw.githubusercontent.com/Parity-W/YuchenWang.github.io/run-data/garmin.json';
 let lastUpdate = '', revision = 0, checking = false;
 let awaitingFeed = true;
-render();
+render(false,true);
 
 async function refreshFeed() {
   if (checking || document.hidden) return;
@@ -415,15 +456,17 @@ async function refreshFeed() {
       fresh.filter(r => r.laps.length).length + ' with splits';
     if (body === lastUpdate) return;
     const previous = lastUpdate && current?.id;
+    const firstFeed=awaitingFeed;
     lastUpdate = body;
     awaitingFeed = false;
     completeHistory = feed.version===4;
+    formSummary = feed.form;
     runs = completeHistory ? fresh : [...fresh,...training.activities];
     current = allRecords().find(r => r.id === previous) || runs[0];
     if (main.dataset.view !== 'share') {
       const search = document.activeElement?.id === 'search-log' ? document.activeElement : null;
       const caret = search && [search.selectionStart,search.selectionEnd];
-      render();
+      render(false,firstFeed);
       if (caret) {
         const input = document.getElementById('search-log');
         input?.focus({preventScroll:true});

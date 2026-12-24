@@ -34,9 +34,45 @@ function label(run, local = true) {
   return distance+' · '+clock(pace(run.summary))+'/km';
 }
 
+// The form summary is optional. It contains rounded group medians only.
+const paceLimits = [240,270,300,330,360];
+function paceBand(seconds) {
+  return 1 + paceLimits.filter(limit=>seconds>=limit).length;
+}
+function performanceRun(run) {
+  return run.sport!=='treadmill';
+}
+function validateForm(form,list) {
+  const invalid=()=>{throw Error('Invalid form summary')};
+  if(!Array.isArray(form)||form.length!==7) invalid();
+  const counts=Array(7).fill(0);
+  for(const r of list) if(performanceRun(r)) {
+    counts[0]++;
+    counts[paceBand(r.summary.pace)]++;
+  }
+  const bounds={gct:[50,600,10],stride:[.2,3,1000]};
+  for(const [i,bucket] of form.entries()) {
+    if(!bucket||typeof bucket!=='object'||Array.isArray(bucket)||(!i&&!Object.keys(bucket).length)) invalid();
+    for(const [key,item] of Object.entries(bucket)) {
+      if(!Object.hasOwn(bounds,key)||!Array.isArray(item)||item.length!==2) invalid();
+      const [min,max,scale]=bounds[key], [n,value]=item;
+      if(!Number.isInteger(n)||n<5||n>counts[i]||!Number.isFinite(value)||value<min||
+          value>max||Math.round(value*scale)/scale!==value) invalid();
+    }
+  }
+  for(const key of Object.keys(bounds)) {
+    let left=form[0][key]?.[0]||0, hidden=0;
+    for(let i=1;i<form.length;i++) {
+      if(form[i][key]) left-=form[i][key][0];
+      else hidden+=Math.min(4,counts[i]);
+    }
+    if(left<0||left>hidden) invalid();
+  }
+}
+
 function importActivities(feed) {
   if (![2,3,4].includes(feed.version) || !Array.isArray(feed.activities) ||
-      !Object.keys(feed).every(k => ['version','revision','activities'].includes(k)) ||
+      !Object.keys(feed).every(k => ['version','revision','activities'].includes(k) || (feed.version===4 && k==='form')) ||
       (Object.hasOwn(feed,'revision') && (!Number.isSafeInteger(feed.revision) || feed.revision < 0 || feed.revision >= 1e9))) {
     throw Error('Invalid feed');
   }
@@ -51,7 +87,7 @@ function importActivities(feed) {
   // Preserve links to the original synced runs after loading the older history.
   const legacyStart = '2026-10-31';
   const prior = feed.version===4 ? feed.activities.filter(a=>a.date<legacyStart).length : 0;
-  return feed.activities.map((activity,i) => {
+  const result = feed.activities.map((activity,i) => {
     const {laps, date, city, sport, ...row} = activity;
     if (feed.version===4 ? (!validDay(date) || typeof sport!=='string' || !Object.hasOwn(runSports,sport)) :
         sport!==undefined) throw Error('Invalid activity type or day');
@@ -67,4 +103,6 @@ function importActivities(feed) {
     return {id,number,synced:true,date,city,sport:sport||'run',group:km ? km+'K' : 'Other',summary,
       laps:laps.map((l,j) => ({...measurement(l),lap:j+1})),source:'Garmin Connect'};
   });
+  if(Object.hasOwn(feed,'form')) validateForm(feed.form,result);
+  return result;
 }
