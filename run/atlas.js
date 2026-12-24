@@ -459,7 +459,7 @@ async function refreshFeed() {
     const firstFeed=awaitingFeed;
     lastUpdate = body;
     awaitingFeed = false;
-    completeHistory = feed.version===4;
+    completeHistory = feed.version>=4;
     formSummary = feed.form;
     runs = completeHistory ? fresh : [...fresh,...training.activities];
     current = allRecords().find(r => r.id === previous) || runs[0];

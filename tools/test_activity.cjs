@@ -25,6 +25,22 @@ test('a treadmill session and an outdoor run count together on their local day',
   assert.equal(app.label(runs[1]),'1 Nov 2026 · Treadmill');
 });
 
+test('v5 permits only measured summary dynamics for non-treadmill runs',()=>{
+  const row={...base,cad:172,gct:235.2,stride:1.205};
+  const parse=a=>app.importActivities({version:5,activities:[a]});
+  const r=parse(row)[0];
+  assert.equal(r.summary.gct,235.2);
+  assert.equal(r.summary.stride,1.205);
+  assert.equal(r.id,from(base)[0].id);
+  assert.equal(parse(treadmill)[0].summary.gct,undefined);
+  for(const fields of [{sport:'treadmill'},{gct:0},{gct:235.29},{stride:120},{stride:1.2011},
+      {stride:'1.2'},{hr:170},{lat:22},{route:[]},{date:undefined},{sport:undefined},
+      {laps:[{dist:1,pace:231,gct:215}]},{laps:[{dist:1,pace:231,stride:1.3}]}]){
+    assert.throws(()=>parse({...row,...fields}));
+  }
+  assert.throws(()=>from(row));
+});
+
 test('treadmill titles replace the location and only the icon is highlighted',()=>{
   const [indoor,outdoor]=from({...treadmill,city:'Hong Kong'},{...base,city:undefined});
   assert.equal(app.label(indoor),'1 Nov 2026 · Treadmill');

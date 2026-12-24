@@ -71,13 +71,22 @@ function validateForm(form,list) {
 }
 
 function importActivities(feed) {
-  if (![2,3,4].includes(feed.version) || !Array.isArray(feed.activities) ||
+  if (![2,3,4,5].includes(feed.version) || !Array.isArray(feed.activities) ||
       !Object.keys(feed).every(k => ['version','revision','activities'].includes(k) || (feed.version===4 && k==='form')) ||
       (Object.hasOwn(feed,'revision') && (!Number.isSafeInteger(feed.revision) || feed.revision < 0 || feed.revision >= 1e9))) {
     throw Error('Invalid feed');
   }
-  function measurement(row) {
+  function measurement(row, formAllowed=false) {
     const keys = ['dist','pace','cad'];
+    if(formAllowed) {
+      for(const [key,lo,hi,scale] of [['stride',.2,3,1000],['gct',50,600,10]]) {
+        keys.push(key);
+        if(!Object.hasOwn(row,key)) continue;
+        const value=row[key];
+        if(!Number.isFinite(value)||value<lo||value>hi||Math.round(value*scale)/scale!==value)
+          throw Error('Invalid running dynamics');
+      }
+    }
     if (!row || !Object.hasOwn(row,'dist') || !Object.hasOwn(row,'pace') ||
         !Object.entries(row).every(([k,v]) => keys.includes(k) && Number.isFinite(v) && v > 0 && v < 1e8) ||
         row.cad > 350) throw Error('Invalid measurement');
@@ -86,16 +95,16 @@ function importActivities(feed) {
   }
   // Preserve links to the original synced runs after loading the older history.
   const legacyStart = '2026-10-31';
-  const prior = feed.version===4 ? feed.activities.filter(a=>a.date<legacyStart).length : 0;
+  const prior = feed.version>=4 ? feed.activities.filter(a=>a.date<legacyStart).length : 0;
   const result = feed.activities.map((activity,i) => {
     const {laps, date, city, sport, ...row} = activity;
-    if (feed.version===4 ? (!validDay(date) || typeof sport!=='string' || !Object.hasOwn(runSports,sport)) :
+    if (feed.version>=4 ? (!validDay(date) || typeof sport!=='string' || !Object.hasOwn(runSports,sport)) :
         sport!==undefined) throw Error('Invalid activity type or day');
     if ([date,city].some(v => v !== undefined)) {
       if (feed.version < 3 || !validDay(date) || date < '1970-01-01' ||
           (city !== undefined && (typeof city !== 'string' || !Object.hasOwn(cityCenters,city)))) throw Error('Invalid activity geography');
     }
-    const summary = measurement(row);
+    const summary = measurement(row,feed.version===5&&sport!=='treadmill');
     if (!Array.isArray(laps)) throw Error('Invalid splits');
     const number = feed.activities.length-i;
     const km = [1,3,5,7,10,21,42].find(k => Math.abs(k-summary.dist) <= Math.max(.1,k*.025));
