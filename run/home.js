@@ -115,8 +115,8 @@ function homeProfile() {
       <div><h1>Run Atlas</h1><div class="profile-distance">${km.toFixed(2)} <span>km</span></div></div></div>
     <dl><div><dt>Runs</dt><dd>${runs.length}</dd></div><div><dt>Avg pace</dt><dd>${km?clock(time/km):'—'}<span>/km</span></dd></div>
       <div><dt>Time</dt><dd>${(time/3600).toFixed(1)}<span> h</span></dd></div></dl>
-    <div class="profile-latest"><span>${latest ? 'Latest activity' : 'Original export'}${places ? ' · '+places+(places===1?' city':' cities'):''}</span>
-      <a href="#analysis${latest ? '/'+latest.id : ''}">${latest ? label(latest) : 'Explore the archive'} ↗</a></div>
+    <div class="profile-latest"><span>${latest ? 'Latest activity' : 'Garmin Connect'}${places ? ' · '+places+(places===1?' city':' cities'):''}</span>
+      <a href="#analysis${latest ? '/'+latest.id : ''}">${latest ? label(latest) : 'View analysis'} ↗</a></div>
   </section>`;
 }
 
@@ -266,6 +266,7 @@ function showHome() {
     if(!days.has(day)) days.set(day,[]);
     days.get(day).push(r);dated.push(r);
   }
+  const records=bestSplits(makeReport(runs,{...rangeState,mode:'all'},homeToday()).efforts);
   const ordered=[...days.keys()].sort().reverse();
   const now=homeToday(), currentYear=now.slice(0,4);
   const years=[...new Set([currentYear,...ordered.map(day=>day.slice(0,4))])].sort().reverse();
@@ -284,7 +285,7 @@ function showHome() {
     <div class="home-side"><section class="home-card home-best">
       <div class="home-line"><h2>Personal bests</h2><a href="#analysis?section=records">Analysis →</a></div>
       <dl>${records.map(r=>`<div><dt>${r.dist} km</dt><dd>${clock(r.time)}</dd></div>`).join('')}</dl>
-      <p class="home-note">From the original Garmin export.</p>
+      <p class="home-note">Fastest consecutive 1 km laps.</p>
     </section><div id="home-month">${homeCalendar(days)}</div></div></div>
   </div><p class="home-note" role="status" id="sync-state">${syncStatus}</p>`;
   homeList();

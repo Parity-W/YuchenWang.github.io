@@ -1,16 +1,13 @@
 'use strict';
 
-let effortDistance = 5, effortSource = '';
+let effortDistance = 5;
 function showEfforts() {
   const section = document.getElementById('best-efforts');
-  const pool = sourceRuns(effortSource).filter(performanceRun);
-  const rankings = [1,3,5,10].map(km => ({km, rows: AtlasEfforts.rank(pool,km)}));
+  const rankings = activeReport.efforts.filter(({km})=>[1,3,5,10].includes(km));
   const {rows} = rankings.find(item => item.km === effortDistance);
   section.innerHTML = `<div class="tools">
       <h2>Best efforts</h2>
-      <select id="effort-source" aria-label="Best efforts source">
-       ${option('', completeHistory?'Garmin':'All sources',effortSource)}${completeHistory?'':option('sync','Garmin',effortSource)}${option('archive','Original export',effortSource)}
-      </select>
+      <span class="effort-label">Fastest full splits</span>
     </div>
     <div class="effort-cards" role="group" aria-label="Best effort distance">
       ${rankings.map(({km,rows}) => `<button data-distance="${km}" aria-pressed="${km === effortDistance}">
@@ -29,12 +26,6 @@ function showEfforts() {
       ${rows.length > 3 ? `<button id="all-efforts" aria-expanded="false">Show all ${rows.length} efforts</button>` : ''}
       <details><summary>Scoring</summary><p>One result per run, using consecutive 1 km laps. A difference over 5% between the lap and run distances excludes a run. The fastest stretch may fall between lap markers.</p></details>
     </div>`;
-  const source = document.getElementById('effort-source');
-  source.onchange = () => {
-    effortSource = source.value;
-    showEfforts();
-    document.getElementById('effort-source').focus({preventScroll:true});
-  };
   for (const button of section.querySelectorAll('[data-distance]')) {
     button.onclick = () => {
       effortDistance = +button.dataset.distance;
@@ -66,7 +57,8 @@ function showBenchmark(run) {
     host.innerHTML='<p class="note">Treadmill distance and time count toward totals. Performance comparisons exclude treadmill runs.</p>';
     return;
   }
-  const pool = (completeHistory && !run.synced ? training.activities : runs).filter(performanceRun);
+  const selection = inPeriod(runs,...periodEndpoints());
+  const pool = (selection.includes(run) ? selection : runs).filter(performanceRun);
   const baseline = AtlasEfforts.baseline(pool,run);
   const distance = run.summary.dist;
   const range = (distance*.85).toFixed(2)+'–'+(distance*1.15).toFixed(2)+' km';

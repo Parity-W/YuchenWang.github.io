@@ -1,31 +1,22 @@
 'use strict';
 
 const main = document.querySelector('main');
-let runs = training.activities;
-let completeHistory = false;
-let formSummary;
-// The original spreadsheet is a reference copy. It may overlap Garmin history.
-function allRecords() { return completeHistory ? [...runs,...training.activities] : runs; }
-function sourceRuns(source) {
-  return source === 'archive' ? training.activities : source === 'sync' ? runs.filter(r=>r.synced) : runs;
-}
+let runs = [], current, metric = 'pace', target = 10;
 let syncStatus = 'Checking for Garmin runs…';
-const records = training.personalRecords;
-const dateKey = 'runAtlasDatesV2';
-const dates = loadDates();
-let current = runs[0], metric = 'pace', target = 10;
+const lapMetrics = [
+  {key:'pace',name:'Pace',unit:'min/km',type:'pace'},
+  {key:'cad',name:'Cadence',unit:'spm'}
+];
+// Existing links now open the corresponding verified Garmin activity.
+const previousLinks = {"3k_1":"history_99","5k_1":"history_95","5k_2":"history_111","7k_1":"history_103","10k_1":"history_88","10k_2":"history_118","10k_3":"history_135","10k_4":"history_146","21k_1":"history_41","recent_1":"history_205","recent_2":"history_207","recent_3":"sync_2"};
 
-function loadDates() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(dateKey));
-    return Object.fromEntries(runs.filter(a => /^\d{4}-\d\d-\d\d$/.test(raw?.[a.id]))
-      .map(a => [a.id, raw[a.id]]));
-  } catch { return {}; }
+function periodEndpoints() {
+  const {start,end}=analysisDates(rangeState,runs,homeToday());
+  return [start,end];
 }
-
 function saveFile(name, text, type) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.href = URL.createObjectURL(text instanceof Blob ? text : new Blob([text], { type }));
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
@@ -54,7 +45,7 @@ function stats(items) {
 function runOption(r) {
   if (r.sport === 'treadmill') return label(r);
   const title = label(r), distance = r.summary.dist.toFixed(2)+' km';
-  const type = !r.synced ? 'Export · ' : r.sport==='run' ? '' : sportName(r)+' · ';
+  const type = r.sport==='run' ? '' : sportName(r)+' · ';
   return type+(title.includes(distance) ? title : title+' · '+distance);
 }
 function runOptions(list, selected) {
@@ -80,7 +71,7 @@ function activityTitle(r) {
 
 const pace = lap => lap.time / lap.dist;
 function distanceMismatch(r) {
-  return r.synced && Math.abs(sum(r.laps.map(l => l.dist)) - r.summary.dist) > .05 * r.summary.dist;
+  return Math.abs(sum(r.laps.map(l => l.dist)) - r.summary.dist) > .05 * r.summary.dist;
 }
 const full = run => {
   if (distanceMismatch(run)) return [];
@@ -94,7 +85,7 @@ const full = run => {
   if (splits.length === run.laps.length) return splits;
   return splits.length === run.laps.length-1 && run.laps.at(-1).dist < length ? splits : [];
 };
-const comparable = () => runs.filter(r => performanceRun(r) && full(r).length >= 2);
+const comparable = (list=runs) => list.filter(r => performanceRun(r) && full(r).length >= 2);
 function measureRun(r, key) {
   const value = r.summary[key] ?? weighted(r.laps,key);
   return Number.isFinite(value) ? Math.round(value) : '—';
@@ -121,7 +112,6 @@ function spark(run) {
 
 function value(l, key) {
   if (key === 'pace') return pace(l);
-  if (key === 'ei') return 60000 / (pace(l) * l.hr);
   return l[key];
 }
 function reading(l, m) {
@@ -139,9 +129,9 @@ function showSplits() {
   const r = current, s = r.summary;
   const [start,end] = (location.hash.split('/')[2] || '').split('-').map(Number);
   const effort = AtlasEfforts.rank([r],end-start+1).find(e => e.start === start && e.end === end);
-  const metrics = training.metrics.filter(m => r.laps.some(l => Number.isFinite(value(l,m.key))));
+  const metrics = lapMetrics.filter(m => r.laps.some(l => Number.isFinite(value(l,m.key))));
   if (!metrics.some(m => m.key === metric)) metric = 'pace';
-  const m = metrics.find(m => m.key === metric) || training.metrics[0];
+  const m = metrics.find(m => m.key === metric) || lapMetrics[0];
   const laps = full(r), values = laps.map(l => value(l,metric)).filter(Number.isFinite);
   const low = Math.min(...values), high = Math.max(...values);
   const best = laps.length >= 2 ? clock(Math.min(...laps.map(pace)))+' /km' : '—';
@@ -151,14 +141,14 @@ function showSplits() {
     const complete = laps.includes(l), v = value(l,metric);
     const position = high === low ? 50 : 100 * (v - low) / (high - low);
     return `<details class="split${effort && l.lap >= start && l.lap <= end ? ' marked' : ''}">
-      <summary><b>${l.lap}</b><span>${r.synced ? +l.dist.toFixed(3) : l.dist}</span><span>${r.synced ? km.toFixed(2) : clock(l.cum)}</span>
+      <summary><b>${l.lap}</b><span>${+l.dist.toFixed(3)}</span><span>${km.toFixed(2)}</span>
         <span class="ruler">${complete && Number.isFinite(v) ? `<i style="left:${position}%"></i>` : ''}</span>
         <strong>${reading(l,m)}</strong></summary>
-      <dl class="readings">${r.synced ? `<div><dt>Distance</dt><dd>${l.dist} km</dd></div>` : `<div><dt>Split time</dt><dd>${clock(l.time)}</dd></div>`}${metrics.filter(x => x !== m).map(x =>
+      <dl class="readings"><div><dt>Distance</dt><dd>${l.dist} km</dd></div><div><dt>Split time</dt><dd>${clock(l.time)}</dd></div>${metrics.filter(x => x !== m).map(x =>
         `<div><dt>${x.name}</dt><dd>${reading(l,x)} ${x.unit}</dd></div>`).join('')}</dl>
       </details>`;
   }).join('');
-  const difference = r.synced && Math.abs(km-s.dist) > .01
+  const difference = Math.abs(km-s.dist) > .01
     ? `Recorded laps total ${km.toFixed(2)} km. Garmin’s activity total is ${s.dist.toFixed(2)} km.
        ${distanceMismatch(r) ? 'The difference exceeds 5%, so this run is excluded from split comparisons.' : ''}` : '';
   main.innerHTML = `<div class="activity-heading">
@@ -167,23 +157,22 @@ function showSplits() {
       </div>
       <h1>${sportIcon(r)}<span id="run-title">${label(r)}</span></h1>
     </div>
-    ${summary(s.dist,s.time,r.synced ? ['Splits',r.laps.length] : ['Time',clock(s.time)],
-    [r.synced ? ['Best full split',best] : ['Avg HR',measureRun(r,'hr')+' bpm'],['Cadence',measureRun(r,'cad') === '—' ? '—' : measureRun(r,'cad')+' spm']])}
+    ${summary(s.dist,s.time,['Splits',r.laps.length],
+    [['Best full split',best],['Cadence',measureRun(r,'cad') === '—' ? '—' : measureRun(r,'cad')+' spm']])}
     <div class="panel">
       <div class="tools">
-        <select aria-label="Run" id="run">${runOptions(allRecords(),r.id)}</select>
+        <select aria-label="Run" id="run">${runOptions(inPeriod(runs,...periodEndpoints()).includes(r)?inPeriod(runs,...periodEndpoints()):runs,r.id)}</select>
         ${rows ? `<select aria-label="Split metric" id="metric">${metrics.map(x => option(x.key,x.name+' ('+x.unit+')',metric)).join('')}</select>` : ''}
       </div>
       <section id="benchmark" aria-label="Pacing context"></section>
       ${effort ? `<p class="effort-note">Highlighted · ${end-start+1} km in ${clock(effort.time)} · ${start === end ? 'Lap '+start : 'Laps '+start+'–'+end} <a href="#analysis?section=efforts">Back to best efforts →</a></p>` : ''}
       ${rows ? `<p class="note">${difference} Open a split for all readings. ${values.length ? 'Dots compare equal splits, from '+(m.type==='pace' ? clock(low) : +low.toFixed(2))+' to '+(m.type==='pace' ? clock(high) : +high.toFixed(2))+' '+m.unit+'.' : ''}</p>
-      <div class="split-head"><span>Lap</span><span>km</span><span>${r.synced ? 'Σ km' : 'Elapsed'}</span><span></span><span>${m.unit}</span></div>
+      <div class="split-head"><span>Lap</span><span>km</span><span>Σ km</span><span></span><span>${m.unit}</span></div>
       ${rows}
       <div class="tools">
-        ${r.synced ? '' : `<label>Date <input id="date" type="date" value="${dates[r.id] || ''}"></label>`}
         <button id="csv">Export splits ↓</button>
       </div>` : '<p>Garmin provided a summary only. No usable lap data is available.</p>'}
-      <p class="note" id="source" role="status">${r.source}${r.synced ? '' : ' · Dates stay in this browser.'}</p>
+      <p class="note" id="source" role="status">${r.source}</p>
     </div>`;
   showBenchmark(r);
   document.getElementById('run').onchange = e => location.hash = 'analysis/' + e.target.value;
@@ -193,28 +182,10 @@ function showSplits() {
     showSplits();
     document.getElementById('metric').focus();
   };
-  if (!r.synced) document.getElementById('date').oninput = e => {
-    if (e.target.value) dates[r.id] = e.target.value;
-    else delete dates[r.id];
-    document.getElementById('run-title').textContent = label(r);
-    document.getElementById('run').selectedOptions[0].textContent = runOption(r);
-    document.title = label(r)+' · Analysis · Run Atlas';
-    try { localStorage.setItem(dateKey,JSON.stringify(dates)); }
-    catch { document.getElementById('source').textContent = 'Storage unavailable. This date will last only until reload.'; }
-  };
   document.getElementById('csv').onclick = () => {
-    if (r.synced) {
-      const lines = ['Lap,Distance (km),Pace (s/km),Cadence (spm)',
-        ...r.laps.map(l => [l.lap,l.dist,l.pace,l.cad ?? ''].join(','))];
-      saveFile(r.id+'.csv',lines.join('\r\n'),'text/csv');
-      return;
-    }
-    const header = ['Date','Lap','Distance (km)','Time (s)',...metrics.map(x => x.name+' ('+(x.type==='pace' ? 's/km' : x.unit)+')')];
-    const data = r.laps.map(l => [dates[r.id] || '',l.lap,l.dist,l.time,...metrics.map(x => {
-      const v = value(l,x.key);
-      return Number.isFinite(v) ? +v.toFixed(4) : '';
-    })]);
-    saveFile(r.id+'.csv',[header,...data].map(row => row.join(',')).join('\r\n'),'text/csv');
+    const lines = ['Lap,Distance (km),Pace (s/km),Cadence (spm)',
+      ...r.laps.map(l => [l.lap,l.dist,l.pace,l.cad ?? ''].join(','))];
+    saveFile(r.id+'.csv',lines.join('\r\n'),'text/csv');
   };
 }
 
@@ -230,13 +201,12 @@ function compare(r, key) {
   };
 }
 function pacing(key) {
-  const archive = ['hr','power','stride','gct'].includes(key);
-  const pool = (archive ? training.activities : runs).filter(performanceRun);
+  const pool = activeReport.performance;
   const rows = pool.filter(r => full(r).length>=2)
     .map(r => compare(r,key));
   const range = Math.max(...rows.map(row => Number.isFinite(row.change) ? Math.abs(row.change) : 0)) || 1;
   const available = rows.filter(row => Number.isFinite(row.change)).length;
-  const unit = {pace:'s/km',hr:'bpm',cad:'spm',power:'W',stride:'m',gct:'ms'}[key];
+  const unit = {pace:'s/km',cad:'spm'}[key];
   document.getElementById('comparison').innerHTML = `<table>
     <thead><tr><th>Run</th><th>Blocks</th><th>Δ ${unit}</th><th>Pace CV</th></tr></thead>
     <tbody>${rows.map(({r,count,change,cv},i) => `<tr ${i >= 8 ? 'hidden' : ''}>
@@ -245,7 +215,7 @@ function pacing(key) {
       <td>${Number.isFinite(change) ? `<div class="delta"><span><i style="width:${50*Math.abs(change)/range}%;${change < 0 ? 'right:50%' : 'left:50%'}"></i></span>${signed(change,1)}</div>` : '—'}</td>
       <td>${cv.toFixed(1)}%</td></tr>`).join('')}</tbody></table>
       ${rows.length > 8 ? `<button id="expand-pacing" aria-expanded="false">Show all ${rows.length} runs</button>` : ''}
-      <p class="note">${available} of ${pool.length} ${archive?'archived runs':'runs'} have both blocks for this metric. Δ = last block minus first. ${key === 'pace' ? 'Negative means a faster finish.' : 'Block averages are weighted by time.'}
+      <p class="note">${available} of ${pool.length} runs have both blocks for this metric. Δ = last block minus first. ${key === 'pace' ? 'Negative means a faster finish.' : 'Block averages are weighted by time.'}
       Blocks cover equal distances, skipping partial laps and any unpaired middle lap.
       Pace CV is the standard deviation of all full-split paces divided by their mean. Lower values mean steadier pacing.</p>`;
   const more = document.getElementById('expand-pacing');
@@ -260,13 +230,9 @@ function pacing(key) {
 
 // Use one session at a time so that between-run differences do not drive the slope.
 function formPlot() {
-  const r = allRecords().find(a => performanceRun(a) && a.id === document.getElementById('form-run').value);
+  const r = runs.find(a => performanceRun(a) && a.id === document.getElementById('form-run').value);
   if(!r) return;
-  const select = document.getElementById('form-metric');
-  for (const item of select.options) item.disabled = r.synced && item.value !== 'cad';
-  if (r.synced) select.value = 'cad';
-  const key = select.value;
-  const metric = training.metrics.find(m => m.key === key);
+  const key='cad',metric=lapMetrics[1];
   const laps = full(r).filter(l => Number.isFinite(l[key]));
   if (laps.length < 2) {
     document.getElementById('form-chart').textContent = 'Insufficient readings for this metric.';
@@ -299,22 +265,22 @@ function formPlot() {
 }
 
 function showAnalysis() {
-  const x = records.map(p => Math.log(p.dist)), y = records.map(p => Math.log(p.time));
-  const mx = mean(x), my = mean(y);
-  const b = sum(x.map((v,i) => (v-mx)*(y[i]-my))) / sum(x.map(v => (v-mx)**2));
-  const predict = d => Math.exp(my + b*(Math.log(d)-mx));
-  const splits=comparable();
+  activeReport=makeReport(runs,rangeState,homeToday());
+  const pool=activeReport.performance, splits=comparable(pool);
+  const records=bestSplits(activeReport.efforts);
+  const canFit=records.length>=2;
+  const x=records.map(p=>Math.log(p.dist)),y=records.map(p=>Math.log(p.time));
+  const mx=mean(x),my=mean(y);
+  const b=canFit ? sum(x.map((v,i)=>(v-mx)*(y[i]-my))) / sum(x.map(v=>(v-mx)**2)) : 0;
+  const predict=d=>Math.exp(my+b*(Math.log(d)-mx));
   const tens = splits.filter(r => r.group === '10K' && full(r).length === 10 && Math.abs(r.laps[0].dist-1)<.01).map(r => compare(r,'pace')).sort((a,b) => a.cv-b.cv);
   const steady = tens[0];
-  const pool=runs.filter(performanceRun);
-  const formRuns=allRecords().filter(r=>performanceRun(r)&&full(r).length>=2);
-  const initial = splits.find(r => r.synced && full(r).filter(l => Number.isFinite(l.cad)).length >= 2) || steady?.r || formRuns[0];
-  const choices = [...new Set([...records.map(p => p.dist), ...training.targets.filter(d => d > 22)])];
-  main.innerHTML = `<div class="analysis-title">
-      <h1>Analysis</h1>
-      <a href="#analysis?section=log">Run log ↓</a>
-    </div>
-    <div id="overview">${overview(runs)}</div>
+  const formRuns=splits.filter(r=>full(r).filter(l=>Number.isFinite(l.cad)).length>=2);
+  const initial=formRuns[0];
+  const choices=[1,3,5,7,10,15,21.0975,42.195];
+  main.innerHTML = `<section id="overview" aria-label="Analysis overview">
+      ${periodPicker(activeReport)}${overview(activeReport.runs)}
+    </section>
     <div class="analysis-scope"><h2>Performance</h2><span>${pool.length} runs · Treadmill excluded</span></div>
     <div class="performance-panels">
       <section class="panel" id="dynamics"></section>
@@ -327,32 +293,26 @@ function showAnalysis() {
         <h2>First vs last</h2>
         <select aria-label="Comparison metric" id="compare">
           <option value="pace">Pace</option><option value="cad">Cadence</option>
-          <optgroup label="Original export only">
-            <option value="stride">Step length</option><option value="gct">Ground contact time</option>
-            <option value="hr">Heart rate</option><option value="power">Power</option>
-          </optgroup>
         </select>
       </div>
       ${steady ? `<p class="note">Steadiest of ${tens.length} 10K runs with ten 1 km splits · <a href="#analysis/${steady.r.id}">${label(steady.r)}</a>. The second 5 km was ${Math.abs(Math.round(steady.change*steady.count))} seconds ${steady.change < 0 ? 'faster' : 'slower'}.</p>` : ''}
       <div id="comparison"></div>
     </details>
     <details id="form-panel" ${initial ? '' : 'hidden'}>
-      <summary>Form vs pace <span>By split</span></summary>
+      <summary>Cadence vs pace <span>By split</span></summary>
       <div class="tools">
         <select id="form-run" aria-label="Run for form comparison">${runOptions(formRuns,initial?.id)}</select>
-        <select id="form-metric" aria-label="Form metric">${training.metrics.filter(m => ['cad','stride','gct','vr','power','hr'].includes(m.key))
-          .map(m => option(m.key,m.name+' ('+m.unit+')','cad')).join('')}</select>
       </div>
-      <p class="note">Garmin splits show cadence. Choose an original export for recorded step length, ground contact time and other split metrics.</p>
       <div id="form-chart"></div>
     </details>
     <details id="records-panel">
-      <summary>Personal bests <span>Race estimate</span></summary>
-      <h2>Original records</h2>
+      <summary>Personal bests <span>Selected period</span></summary>
+      <h2>Best full-lap efforts</h2>
       <table><thead><tr><th>Distance</th><th>Time</th><th>/ km</th><th>vs fit</th></tr></thead>
       <tbody>${records.map(p => `<tr><th scope="row">${p.dist} km</th><td>${clock(p.time)}</td>
-        <td>${clock(pace(p))}</td><td>${signed(p.time-predict(p.dist))} s</td></tr>`).join('')}</tbody></table>
-      <p class="note">Records from the ${training.meta.generated} export are separate from synced run totals. A negative gap means the record is faster than the fitted time.</p>
+        <td>${clock(pace(p))}</td><td>${canFit?signed(p.time-predict(p.dist))+' s':'—'}</td></tr>`).join('')}</tbody></table>
+      <p class="note">Fastest consecutive full 1 km laps in the selected period. These times can differ from Garmin records between lap markers. ${canFit?'A negative gap means the effort was faster than the fitted time.':'A race estimate needs at least two distances.'}</p>
+      ${canFit?`
       <div class="tools model">
         <label>Estimate <select id="target">${choices.map(d => option(d,d+' km',target)).join('')}</select></label>
         <output id="estimate" for="target"></output>
@@ -362,15 +322,17 @@ function showAnalysis() {
         Each of the ${records.length} records has equal weight. A 1% increase in distance corresponds to roughly ${b.toFixed(2)}% more time in this fit.</p>
         <p>These efforts come from different dates and conditions. This curve describes the records.
         It cannot measure current fitness. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5000509/" target="_blank" rel="noopener noreferrer">Race prediction limits ↗</a></p>
-      </details>
+      </details>`:''}
     </details>
     </div>
+    ${downloadPanel(activeReport)}
     <section id="run-log" class="panel log-panel" aria-label="Run log"></section>`;
   drawHistory(pool);
-  showDynamics(pool);
+  bindPeriods();
+  showDynamics();
+  bindDownloads();
   showLog();
   document.getElementById('form-run').onchange = formPlot;
-  document.getElementById('form-metric').onchange = formPlot;
   if (initial) formPlot();
   showEfforts();
   function update() {
@@ -378,24 +340,29 @@ function showAnalysis() {
     document.getElementById('estimate').textContent = clock(t)+' · '+clock(t/target)+'/km' +
       (target > Math.max(...records.map(p => p.dist)) ? ' · Extrapolation beyond recorded distances' : ' · Fitted time');
   }
-  document.getElementById('target').onchange = e => { target = +e.target.value; update(); };
+  if(canFit) {
+    document.getElementById('target').onchange=e=>{target=+e.target.value;update()};
+    update();
+  }
   document.getElementById('compare').onchange = e => pacing(e.target.value);
   pacing('pace');
-  update();
 }
 
 // Preserve bookmarks from the old Data, Log and Splits tabs.
 function render(navigating=false, firstFeed=false) {
   const [path,params] = location.hash.slice(1).split('?');
-  const [name, id] = path.split('/');
+  const [name, original] = path.split('/');
+  const id=Object.hasOwn(previousLinks,original)?previousLinks[original]:original;
   if (name === 'content') return main.focus();
-  if (main.dataset.view === 'home') leaveHome();
+  const fromHome=main.dataset.view==='home';
+  if(fromHome) leaveHome();
   const page = ['analysis','data','log','splits','session','lab','models'].includes(name) ? 'analysis' :
     name==='share' ? 'share' : 'home';
   const detail = page==='analysis' && (id || name==='splits' || name==='session');
   const link=new URLSearchParams(params), city=link.get('city'), type=link.get('type');
   let section=link.get('section');
-  if (detail) current = id ? allRecords().find(r => r.id === id) : current || runs[0];
+  if(fromHome && page==='analysis') rangeState.mode='all';
+  if (detail) current = id ? runs.find(r => r.id === id) : current || runs[0];
   else if(page==='analysis') {
     if(city && Object.hasOwn(cityCenters,city)) {
       Object.assign(logState,logDefaults,{sport:'',query:city});
@@ -413,6 +380,11 @@ function render(navigating=false, firstFeed=false) {
     } else link.removeAttribute('aria-current');
   }
   main.dataset.view = detail ? 'data' : page;
+  if(!lastUpdate && page!=='share') {
+    main.innerHTML='<section class="panel"><p id="sync-state" role="status">'+syncStatus+'</p><button id="retry-feed" '+(awaitingFeed?'hidden':'')+'>Try again</button></section>';
+    document.getElementById('retry-feed').onclick=refreshFeed;
+    return;
+  }
   if(detail) showSplits();
   else if(page==='analysis') showAnalysis();
   else if(page==='share') showRoutes();
@@ -448,6 +420,7 @@ async function refreshFeed() {
     if (!response.ok) throw Error('Feed unavailable');
     const body = await response.text();
     const feed = JSON.parse(body);
+    if(feed.version<4) throw Error('Garmin activity dates required');
     const fresh = importActivities(feed);
     // An older cached response must never replace a newer snapshot.
     if ((feed.revision ?? 0) < revision) return;
@@ -459,10 +432,8 @@ async function refreshFeed() {
     const firstFeed=awaitingFeed;
     lastUpdate = body;
     awaitingFeed = false;
-    completeHistory = feed.version>=4;
-    formSummary = feed.form;
-    runs = completeHistory ? fresh : [...fresh,...training.activities];
-    current = allRecords().find(r => r.id === previous) || runs[0];
+    runs = fresh;
+    current = runs.find(r => r.id === previous) || runs[0];
     if (main.dataset.view !== 'share') {
       const search = document.activeElement?.id === 'search-log' ? document.activeElement : null;
       const caret = search && [search.selectionStart,search.selectionEnd];
@@ -475,8 +446,8 @@ async function refreshFeed() {
     }
   } catch {
     awaitingFeed = false;
-    syncStatus = 'The Garmin feed is unavailable. Showing the last loaded runs.';
-    if (main.dataset.view === 'data' && !current) showSplits();
+    syncStatus = 'Garmin is temporarily unavailable.'+(lastUpdate?' Showing the last loaded runs.':'');
+    if(!lastUpdate && main.dataset.view!=='share') render();
   } finally {
     checking = false;
     const state = document.getElementById('sync-state');

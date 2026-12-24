@@ -1,11 +1,10 @@
-.log-heading, .log-actions, .chart-head, .metric-switch, .log-controls, #export-log,
+.log-heading, .log-actions, .chart-head, .metric-switch, .log-controls,
 #pagination:not([hidden]), .distance-cell, .chart-key { display: flex; align-items: center; }
 .log-heading, .chart-head, .chart-key { justify-content: space-between; }
 .log-heading { margin-bottom: 20px; gap: 10px; flex-wrap: wrap; }
 h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.05em; margin: 0; }
 .log-actions { gap: 22px; font-size: .85rem; color: var(--muted); }
 .log-actions svg, .lookup svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.7; }
-#export-log { padding-inline: 14px; gap: .5rem; font-weight: 600; color: var(--forest); }
 .overview {
   border-radius: 20px;
   background: linear-gradient(116deg,#114e42,#0b4039 68%);
@@ -95,7 +94,6 @@ h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.
   .log-controls { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
   .lookup { grid-column:span 2; }
   .log-controls select { width: 100%; max-width: none; }
-  #source-filter { grid-column: 1; }
   #result-count { margin: auto; }
   .lookup { max-width: none; }
 }
@@ -137,7 +135,6 @@ h1 { font-size: clamp(1.8rem,3vw,2.35rem); line-height: 1.15; letter-spacing: -.
   .log thead th { font-size: .56rem; }
   .log-controls select, .lookup input { font-size: .72rem; }
   .overview { padding: 14px 12px; }
-  #export-log { padding-inline: 9px; }
 }
 
 /* Data contains both the overview and the selected activity. */

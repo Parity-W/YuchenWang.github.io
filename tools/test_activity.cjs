@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const app = vm.createContext({sum:values=>values.reduce((a,b)=>a+b,0), clock:String});
-for (const file of ['sport','cities','activity','journey','home','form','log']) {
+for (const file of ['sport','cities','activity','journey','home','efforts','period','form','log']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,'..','run',file+'.js'),'utf8'),app);
 }
 const base = {date:'2026-11-01',sport:'run',dist:5,pace:290,laps:[],city:'Hong Kong'};
@@ -148,48 +148,40 @@ test('backfill keeps original synced links separate from historical links',()=>{
 
 test('all-run totals and log filters are separate from performance samples',()=>{
   const list=from({...base,cad:162},{...treadmill,cad:210},{...base,cad:170});
-  app.sourceRuns=()=>list;
   app.pace=row=>row.time/row.dist;
   const state=vm.runInContext('logState',app);
-  assert.equal(app.logSelection().length,2);
-  assert.ok(app.logSelection().every(app.performanceRun));
+  assert.equal(app.logSelection(list).length,2);
+  assert.ok(app.logSelection(list).every(app.performanceRun));
   state.sport='';
-  assert.equal(app.logSelection().length,3);
+  assert.equal(app.logSelection(list).length,3);
   state.sport='treadmill';
-  assert.equal(app.logSelection()[0].sport,'treadmill');
+  assert.equal(app.logSelection(list)[0].sport,'treadmill');
   state.sport='performance';
   assert.match(app.overview(list),/13\.00 <span>km/);
-  const {samples,estimate}=app.formBands(list);
-  assert.equal(estimate,true);
-  assert.equal(samples[0].cad[0],2);
-  assert.equal(samples[0].cad[1],166);
-  assert.equal(samples[0].gct,null);
-  assert.equal(samples[0].stride[0],2);
-  assert.ok(Math.abs(samples[0].stride[1]-(60000/(162*290)+60000/(170*290))/2)<1e-10);
+  const samples=app.formBands(list);
+  assert.equal(samples[2].cad[0],2);
+  assert.equal(samples[2].cad[1],166);
+  assert.equal(samples[2].gct,null);
+  assert.equal(samples[2].stride,null);
 });
 
-test('pace boundaries and missing samples keep their intended meaning',()=>{
+test('pace groups are half-open and only actual readings count',()=>{
   assert.deepEqual([239.999,240,270,300,330,360,455].map(app.paceBand),[1,2,3,4,5,6,6]);
-  const {samples}=app.formBands(from(base,treadmill));
-  assert.equal(samples[0].cad,null);
-  assert.equal(samples[0].stride,null);
-  assert.equal(samples[0].gct,null);
-  const archive=app.formBands([{summary:{dist:1,time:249,cad:170,stride:1.41,gct:220}}]);
-  assert.equal(archive.samples[2].stride[1],1.41);
-  assert.equal(archive.samples[2].gct[1],220);
+  const samples=app.formBands(from(base,treadmill));
+  assert.equal(samples[2].cad,null);
+  assert.equal(samples[2].stride,null);
+  assert.equal(samples[2].gct,null);
+  const measured=app.formBands([{summary:{dist:1,time:249,pace:249,cad:170,stride:1.41,gct:220}}]);
+  assert.equal(measured[1].stride[1],1.41);
+  assert.equal(measured[1].gct[1],220);
 });
 
-test('Garmin form medians are aggregate only and sparse groups stay blank',()=>{
+test('legacy aggregates are validated and never assigned to individual activities',()=>{
   const activities=[...Array(5).fill({...base,cad:169}),treadmill];
   const summary={stride:[5,1.212],gct:[5,231.5]};
   const form=[summary,{},{},summary,{},{},{}];
   const feed={version:4,activities,form};
   const list=app.importActivities(feed);
-  const {samples,estimate}=app.formBands(list,form);
-  assert.equal(estimate,false);
-  assert.equal(samples[0].stride[1],1.212);
-  assert.equal(samples[3].gct[1],231.5);
-  assert.equal(samples[2].gct,undefined);
   assert.equal(list[0].summary.gct,undefined);
   for(const extra of [{gct:231},{stride:1.21}]) {
     assert.throws(()=>from({...base,...extra}));
@@ -199,5 +191,52 @@ test('Garmin form medians are aggregate only and sparse groups stay blank',()=>{
       ...[{gps:[5,231]},{gct:[6,231]},{gct:[4,231]},{gct:[5,231.15]},{gct:[5,720]},
         {stride:[5,121]},{stride:[5,'1.2']},{stride:[5,1,'xx']}].map(b=>[b,{},{},b,{},{},{}])]) {
     assert.throws(()=>app.importActivities({...feed,form:bad}));
+  }
+});
+
+test('dates are inclusive, cap leap years and month ends, and never shift time zones',()=>{
+  const range=(mode,today)=>app.analysisDates({mode},[],today);
+  const a=range('month','2024-03-31');
+  assert.equal(a.start,'2024-03-01');
+  assert.equal(a.compareStart,'2024-02-01');
+  assert.equal(a.compareEnd,'2024-02-29');
+  assert.equal(range('year','2024-02-29').compareEnd,'2023-02-28');
+  assert.equal(range('month','2026-01-14').compareStart,'2025-12-01');
+  assert.throws(()=>app.analysisDates({mode:'custom',start:'2024-02-30',end:'2024-03-10'},[],'2024-03-31'));
+  assert.throws(()=>app.analysisDates({mode:'custom',start:'2024-02-29',end:'2024-01-10'},[],'2024-03-31'));
+});
+test('comparison matches the exact target tolerance, includes endpoints and omits treadmills',()=>{
+  const row=(date,pace,cad,gct)=>({...base,date,pace,cad,gct,stride:1.2});
+  const list=app.importActivities({version:5,activities:[
+    row('2026-01-01',301,161,260),row('2026-01-02',295,166,255),
+    row('2026-01-03',295,174,241),row('2026-01-04',305,178,229),
+    row('2026-01-04',305.001,181,200),{...treadmill,date:'2026-01-04',pace:300,cad:199}
+  ]});
+  const mode={mode:'custom',start:'2026-01-03',end:'2026-01-04',target:300,paceIndex:-1};
+  const stats=app.makeReport(list,mode,'2026-01-04');
+  assert.equal(stats.runs.length,4);
+  assert.equal(stats.performance.length,3);
+  assert.equal(stats.focus.count,2);
+  assert.equal(stats.focus.cad[1],176);
+  assert.equal(stats.focus.gct[1],235);
+  assert.equal(stats.reference.cad[1],163.5);
+  assert.equal(stats.compareStart,'2026-01-01');
+  assert.equal(stats.compareEnd,'2026-01-02');
+  assert.equal(stats.trend.length,2);
+  assert.equal(stats.trend[0].cad[1],174);
+  assert.equal(stats.trend[1].cad[1],178);
+  const empty=app.makeReport(list,{...mode,start:'2025-12-01',end:'2025-12-02'},'2026-01-04');
+  assert.equal(empty.runs.length,0);
+  assert.equal(empty.focus.count,0);
+  assert.equal(empty.focus.stride,null);
+  assert.ok(empty.trend.every(d=>d.cad===null));
+});
+test('every trend bucket covers its dates once, including empty periods',()=>{
+  for(const n of [1,10,12,30,61,90,91,365,418,805]) {
+    const dates=Array.from({length:n},(_,i)=>app.homeDay(Date.UTC(2023,11,29+i)));
+    const bins=app.trendGroups(dates.map(date=>({date,summary:{cad:170}})),dates[0],dates.at(-1));
+    assert.ok(bins.length<=12);
+    assert.equal(bins.reduce((sum,b)=>sum+b.count,0),n);
+    for(let i=1;i<bins.length;i++) assert.equal(Date.parse(bins[i].start)-Date.parse(bins[i-1].end),86400000);
   }
 });

@@ -18,16 +18,16 @@ function validDay(day) {
     Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10) === day;
 }
 
-function dayOf(run, local = true) {
-  const day = run.date || (!run.synced && local && dates[run.id]);
+function dayOf(run) {
+  const day = run.date;
   return validDay(day) ? day : '';
 }
 
 const activityDate = new Intl.DateTimeFormat('en-GB', {
   day:'numeric', month:'short', year:'numeric', timeZone:'UTC'
 });
-function label(run, local = true) {
-  const day = dayOf(run,local);
+function label(run) {
+  const day = dayOf(run);
   if (run.sport === 'treadmill') return (day ? activityDate.format(new Date(day))+' · ' : '')+sportName(run);
   const distance = run.summary.dist.toFixed(2)+' km';
   if (day) return activityDate.format(new Date(day))+' · '+(run.city || distance);

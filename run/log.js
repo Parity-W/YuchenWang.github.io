@@ -1,6 +1,6 @@
 'use strict';
 
-const logDefaults = { source: '', sport: 'performance', group: '', order: 'date', query: '', page: 0, chart: 'distance' };
+const logDefaults = { sport: 'performance', group: '', order: 'date', query: '', page: 0, chart: 'distance' };
 const logState = {...logDefaults};
 const pageSize = 12;
 const distanceBands = [
@@ -10,11 +10,11 @@ const distanceBands = [
   ['extended', '10 km and up', d => d >= 10]
 ];
 
-function logSelection() {
-  const {source, sport, group, query, order} = logState;
+function logSelection(list=activeReport.runs) {
+  const {sport, group, query, order} = logState;
   const band = distanceBands.find(([id]) => id === group);
   const terms = query.trim().toLowerCase().split(/\s+/);
-  const selected = sourceRuns(source).filter(r => {
+  const selected = list.filter(r => {
     if (sport==='performance' ? !performanceRun(r) : sport && r.sport!==sport) return false;
     if (band ? !band[2](r.summary.dist) : group && r.group !== group) return false;
     const text = [label(r), sportName(r), r.source, r.group, r.summary.dist.toFixed(2), r.city, dayOf(r)].join(' ').toLowerCase();
@@ -37,7 +37,7 @@ function overview(selected) {
   const longest = Math.max(0,...selected.map(r=>r.summary.dist));
   return `<div class="overview">
     <div class="totals">
-      <div class="overline">Total distance · All runs</div>
+      <div class="overline">Total distance · All run types</div>
       <div class="mileage">${distance.toFixed(2)} <span>km</span></div>
       <dl class="summary-metrics">
         <div><dt>Runs</dt><dd>${selected.length}</dd></div>
@@ -62,13 +62,12 @@ function overview(selected) {
   </div>`;
 }
 
-// Sequence is supplied by the feed. Undated archive rows have no chronological order.
+// Newest 32 eligible runs in the selected date range, shown in chronological order.
 function drawHistory(selected) {
   const {chart} = logState;
-  const synced = selected.filter(r => r.synced).sort((a,b) => a.number-b.number);
-  const series = synced.length ? synced.slice(-32) : training.activities.filter(r => selected.includes(r));
+  const series = [...selected].sort((a,b) => a.number-b.number).slice(-32);
   const host = document.getElementById('run-chart');
-  document.getElementById('chart-title').textContent = synced.length ? 'Recent runs' : 'Export order';
+  document.getElementById('chart-title').textContent = 'Recent runs';
   for (const button of main.querySelectorAll('[data-chart]')) {
     button.setAttribute('aria-pressed', button.dataset.chart === chart);
     button.onclick = () => { logState.chart = button.dataset.chart; drawHistory(selected); };
@@ -77,7 +76,7 @@ function drawHistory(selected) {
     chart === 'pace' ? pace(r.summary) : r.summary.cad);
   const valid = values.filter(Number.isFinite);
   if (!valid.length) {
-    host.innerHTML = series.length ? '<p>No cadence readings for these runs.</p>' : '<p>No runs outside the treadmill yet.</p>';
+    host.innerHTML = series.length ? '<p>No cadence readings for these runs.</p>' : '<p>No non-treadmill runs in this period.</p>';
     return;
   }
   const top = Math.max(...valid);
@@ -95,7 +94,7 @@ function drawHistory(selected) {
       <div class="bars">${series.map((r,i) => `<a href="#analysis/${r.id}" aria-label="${describe(r,i)}, view splits">
         <i style="height:${Number.isFinite(values[i]) ? 100*values[i]/ceiling : 0}%"></i></a>`).join('')}</div>
     </div>
-    <div class="chart-key"><span>${tick(series[0],synced.length ? 'Earlier' : 'First')}</span><output></output><span>${series.length > 1 ? tick(series.at(-1),synced.length ? 'Latest' : 'Last') : ''}</span></div>`;
+    <div class="chart-key"><span>${tick(series[0],'Earlier')}</span><output></output><span>${series.length > 1 ? tick(series.at(-1),'Latest') : ''}</span></div>`;
   const output = host.querySelector('output');
   const instructions = `${series.length} ${series.length === 1 ? 'run' : 'runs'} · ${unit}`;
   output.textContent = instructions;
@@ -108,11 +107,10 @@ function drawHistory(selected) {
 function logRow(r, longest) {
   const laps = performanceRun(r) ? full(r) : [];
   const delta = laps.length >= 2 ? compare(r,'pace').change : null;
-  const subtitle = r.synced ? 'Garmin' : 'Export';
   const splits = !performanceRun(r) ? '—' : !r.laps.length ? 'Summary only' : distanceMismatch(r) ? 'Check distance' :
     laps.length < 2 ? r.laps.length + (r.laps.length === 1 ? ' lap' : ' laps') : '';
   return `<tr>
-    <th scope="row"><a href="#analysis/${r.id}">${activityTitle(r)} <span class="jump" aria-hidden="true">↗</span></a><small>${subtitle}</small></th>
+    <th scope="row"><a href="#analysis/${r.id}">${activityTitle(r)} <span class="jump" aria-hidden="true">↗</span></a></th>
     <td><div class="distance-cell"><i class="wide" style="--fill:${100*r.summary.dist/longest}%"></i>${r.summary.dist.toFixed(2)}</div></td>
     <td>${clock(pace(r.summary))}</td>
     <td>${measureRun(r,'cad')}</td>
@@ -129,7 +127,7 @@ function updateLog() {
   logState.page = Math.max(0, Math.min(logState.page,pages-1));
   const offset = logState.page * pageSize;
   const visible = selected.slice(offset,offset+pageSize);
-  const active = !!(logState.group || logState.source || logState.sport!==logDefaults.sport || logState.query || logState.order!==logDefaults.order);
+  const active = !!(logState.group || logState.sport!==logDefaults.sport || logState.query || logState.order!==logDefaults.order);
   document.getElementById('reset-filters').hidden = !active;
   const distance=sum(selected.map(r=>r.summary.dist));
   const time=sum(selected.map(r=>r.summary.time));
@@ -142,35 +140,23 @@ function updateLog() {
   document.getElementById('page-label').textContent = `${offset+1}–${offset+visible.length} of ${count}`;
   document.getElementById('prev').disabled = !offset;
   document.getElementById('next').disabled = logState.page >= pages-1;
-  const exportButton = document.getElementById('export-log');
-  exportButton.disabled = !count;
-  exportButton.onclick = () => {
-    const header = ['Run','Source','Type','Date','City','Distance (km)','Pace (s/km)','Cadence (spm)','Laps','Finish delta (s/km)'];
-    const rows = selected.map(r => [label(r,false),r.synced ? 'Garmin' : 'Original export',sportName(r),r.date||'',r.city||'',r.summary.dist,
-      +pace(r.summary).toFixed(3),r.summary.cad ?? '',r.laps.length,
-      performanceRun(r) && full(r).length >= 2 ? +compare(r,'pace').change.toFixed(2) : '']);
-    const cell = x => typeof x === 'string' && /[,"\r\n]/.test(x) ? '"'+x.replaceAll('"','""')+'"' : x;
-    saveFile('run-atlas.csv',[header,...rows].map(row => row.map(cell).join(',')).join('\r\n'),'text/csv');
-  };
+
 }
 
 function showLog() {
-  const groups = [...new Set(allRecords().map(r => r.group))].sort((a,b) => (parseInt(a)||Infinity)-(parseInt(b)||Infinity));
+  const groups = [...new Set(runs.map(r => r.group))].sort((a,b) => (parseInt(a)||Infinity)-(parseInt(b)||Infinity));
   if (![...groups,...distanceBands.map(([key]) => key)].includes(logState.group)) logState.group = '';
   const sports = Object.keys(runSports).filter(key => runs.some(r => r.sport===key));
   if(logState.sport && logState.sport!=='performance' && !sports.includes(logState.sport)) sports.push(logState.sport);
   document.getElementById('run-log').innerHTML = `
       <div class="log-heading"><div><h2>Run log</h2><div class="log-summary"><span id="result-count" role="status"></span>
         <span id="selection-totals"></span></div></div>
-        <div class="log-actions"><button id="reset-filters">Reset</button><button id="export-log"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2v10m-4-4 4 4 4-4M3 12v4h14v-4"/></svg>Export CSV</button></div>
+        <div class="log-actions"><button id="reset-filters">Reset</button></div>
       </div>
       <div class="log-controls">
         <label class="lookup"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 5 5"/></svg>
-          <input type="search" id="search-log" aria-label="Search by date, city, distance or source" placeholder="Find a run" maxlength="80"></label>
-        <select id="source-filter" aria-label="Filter by source">
-          ${option('', completeHistory?'Garmin':'All sources',logState.source)}${completeHistory ? '' : option('sync','Garmin',logState.source)}${option('archive','Original export',logState.source)}
-        </select>
-        <select id="sport" aria-label="Filter by running type" ${logState.source==='archive'?'disabled':''}>
+          <input type="search" id="search-log" aria-label="Search by date, city, or distance" placeholder="Find a run" maxlength="80"></label>
+        <select id="sport" aria-label="Filter by running type">
           ${option('performance','Excl. treadmill',logState.sport)}${option('','All types',logState.sport)}${sports.map(sport=>option(sport,sportName({sport}),logState.sport)).join('')}
         </select>
         <select id="group" aria-label="Filter by distance">
@@ -191,12 +177,10 @@ function showLog() {
       <p id="empty-log">No runs match this selection. Try another distance or clear the filters.</p>
       <div id="pagination"><span id="page-label"></span><button id="prev">← Previous</button><button id="next">Next →</button></div>
       <p class="log-caption">Finish Δ compares the last and first equal blocks. A negative value means a faster finish. <a href="#analysis?section=efforts">Best efforts ↑</a></p>
-      <details><summary>Data &amp; dates</summary>
+      <details><summary>About the log</summary>
         <p id="sync-state" role="status">${syncStatus}</p>
-        <p>Select a run to open its splits. Filters affect the log and CSV. The totals above always include treadmill runs.</p>
-        <p>The original export covers runs through ${training.meta.generated}.${completeHistory?' Select Original export to view its '+training.activities.length+' records separately. Only the Garmin history counts toward your totals.':''} Dates added to archived runs stay in this browser. The log CSV includes all matches and omits locally added dates.</p>
+        <p>Select a run to open its splits. The filters here affect only this log. The date range above applies to the full page and both downloads.</p>
         <p>Average pace uses total time divided by distance. Split lines show deviations from each run’s mean, faster above the line. A dash means the reading is unavailable.</p>
-        <button id="dates">Export dates</button>
       </details>
   `;
   // The query describes the initial selection. Let explicit filter edits take over.
@@ -207,14 +191,9 @@ function showLog() {
   const search = document.getElementById('search-log');
   search.value = logState.query;
   search.oninput = () => { logState.query = search.value; logState.page = 0; updateLog(); };
-  for (const id of ['group','order','sport','source-filter']) {
+  for (const id of ['group','order','sport']) {
     document.getElementById(id).onchange = e => {
-      logState[id === 'source-filter' ? 'source' : id] = e.target.value;
-      if(id==='source-filter') {
-        logState.sport=e.target.value==='archive'?'':logDefaults.sport;
-        document.getElementById('sport').value=logState.sport;
-      }
-      document.getElementById('sport').disabled = logState.source==='archive';
+      logState[id] = e.target.value;
       logState.page = 0;
       updateLog();
     };
@@ -233,6 +212,5 @@ function showLog() {
       document.querySelector('.log a')?.focus({preventScroll:true});
     };
   }
-  document.getElementById('dates').onclick = () => saveFile('run-dates.json', JSON.stringify(dates,null,2), 'application/json');
   updateLog();
 }

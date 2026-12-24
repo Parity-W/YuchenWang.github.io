@@ -1,13 +1,11 @@
 /* The overview and performance summaries have separate scopes from log filters. */
-main[data-view="analysis"] { --gutter: clamp(12px,1.3vw,18px); padding-top: var(--gutter); }
-.analysis-title,.analysis-scope,.tread-share,.form-footer,.effort-footer,.profile-label,.log-summary {
+main[data-view="analysis"] { --gutter: clamp(12px,1.3vw,18px); padding-top: clamp(16px,1.65vw,24px); }
+.analysis-scope,.tread-share,.form-footer,.effort-footer,.profile-label,.log-summary {
   display:flex;align-items:center;gap:12px;
 }
-.analysis-title,.profile-label,.form-footer,.effort-footer { justify-content:space-between; }
-.analysis-title { margin-bottom:12px; }
-.analysis-title h1 { font-size:1.6rem; }
-.analysis-title a { font-weight:650;font-size:.9rem; padding:.3rem 0 .3rem 1rem; }
-#overview .overview { margin:0;padding:20px clamp(20px,2vw,30px);border-radius:16px; }
+.profile-label,.form-footer,.effort-footer { justify-content:space-between; }
+#overview { background:linear-gradient(116deg,#114e42,#0b4039 68%); border-radius:16px; color: #fbfff5; }
+#overview .overview { margin:0;padding:16px clamp(20px,2vw,30px) 20px; background:transparent; }
 #overview .mileage { font-size:clamp(2.6rem,4.4vw,3.75rem);margin:4px 0 9px; }
 #overview .summary-metrics dd { margin-top:0; font-size:clamp(1.05rem,1.5vw,1.3rem); }
 .tread-share { margin-top:12px;color:#cbdfd7; border-top:1px solid #ffffff30;padding-top:10px;font-size:.78rem; }
@@ -118,6 +116,7 @@ main[data-view="analysis"] .panel {margin:0;padding:clamp(14px,1.4vw,21px);borde
   .rankings td,.rankings th {padding:9px 4px;}
 }
 @media(max-width:720px) {
+  main[data-view="analysis"] {padding-top:12px;}
   #overview .overview {padding:16px;gap:12px;}
   #overview .summary-metrics dd {font-size:1rem;}
   #overview .bars {height:70px;}
@@ -127,7 +126,6 @@ main[data-view="analysis"] .panel {margin:0;padding:clamp(14px,1.4vw,21px);borde
   .deep-dives {display:block;}
   .deep-dives>details + details {border-left:0;border-top:1px solid var(--line);}
   .deep-dives>details>summary span {display:block;}
-  .analysis-title {margin-bottom:9px;}
   main[data-view="analysis"] h2 {font-size:1.05rem;}
   .analysis-scope span {font-size:.76rem;}
   .form-cards button,#best-efforts .effort-cards button {padding:8px 4px;text-align:center;}
@@ -164,4 +162,95 @@ main[data-view="analysis"] .panel {margin:0;padding:clamp(14px,1.4vw,21px);borde
   .performance-panels .tools select {font-size:.74rem;max-width:39%;}
   .rankings td,.rankings th {padding:6px 2px;}
   .rankings thead th {font-size:.55rem;}
+}
+
+.period-top,.report-strip,.download-buttons,.download-buttons button,.form-mode,.period-pills,
+.match-controls:not([hidden]),#date-filter:not([hidden]),#pace-target {display:flex;align-items:center;}
+.period-top {justify-content:space-between;gap:8px;border-bottom:1px solid #ffffff26;
+  margin-inline:clamp(20px,2vw,30px);padding:13px 0;}
+.period-pills,.form-mode {border-radius:10px;padding:3px;background-color:#ffffff17;}
+.period-pills button,.form-mode button {border:0;background:transparent;color:#fcfff4;min-height:32px;border-radius:7px;padding:6px 15px;font-size:.83rem;}
+.period-pills button:hover {background:#ffffff19;}
+.period-pills [aria-pressed=true],.period-pills [aria-pressed=true]:hover {background:var(--lime);color:var(--forest);}
+#period-caption {font-size:.85rem;color:#dae8df;}
+#date-filter {padding:12px clamp(20px,2vw,30px) 0;gap:10px;flex-wrap:wrap;}
+#date-filter label {font-size:.85rem;display:flex;align-items:center;gap:10px;}
+#date-filter input,#date-filter button {min-height:34px;padding:6px 10px;font-size:.85rem;}
+#apply-period {background:var(--lime);border:none;}
+#cancel-period {color:white;background:none;border-color:#ffffff60;}
+.form-mode {background:var(--surface);}
+.form-mode button {font-size:.78rem;min-height:28px;padding:4px 10px;color:var(--forest);}
+.form-mode [aria-pressed=true] {background:var(--forest);color:white;}
+.match-controls {gap:9px;flex-wrap:wrap;font-size:.79rem;color:var(--muted);margin:0 0 12px;}
+.match-controls select,.match-controls button,.match-controls input {font-size:.81rem;padding:5px 8px;min-height:32px;}
+.match-controls select {flex:1;}
+.match-controls button {color:var(--accent);}
+#pace-target {gap:6px;}
+#pace-target input {max-width:4.25rem;}
+#dynamics .tools {margin-bottom:9px;}
+#dynamics .form-footer {gap:2px 8px;line-height:1.3;}
+#dynamics #band-note {font-size:.75rem;}
+#dynamics .over-time small {letter-spacing:-.05em;}
+#dynamics .many-bins button {font-size:.72rem;}
+#dynamics .many-bins small {font-size:.65rem;}
+.effort-label {font-size:.78rem;color:var(--muted);}
+.performance-panels .form-cards button span:last-child {display:block;font-size:.72rem;line-height:1.32;}
+.report-strip {background:#e5edda;border:1px solid #cfddc7;border-radius:14px;gap:12px;
+  padding:16px 20px;margin-bottom:var(--gutter);justify-content:space-between;}
+#download-note {font-size:.83rem;color:var(--muted);margin:3px 0 0;}
+.download-buttons {gap:10px;}
+.download-buttons button {padding:12px;gap:9px;font-size:.88rem;color:var(--forest);font-weight:600;border-color:#b9d0bd;}
+.download-buttons button:hover {background:#f6fbee;border-color:var(--accent);}
+.download-buttons b {font:600 .7rem var(--mono);padding:4px 5px;border-radius:4px;background:var(--surface);}
+.download-buttons svg {width:20px;height:20px;stroke:currentColor;stroke-width:1.65;}
+.download-buttons button:disabled {opacity:.5;cursor:default;}
+#export-pdf {color:white;background:var(--forest);border-color:var(--forest);}
+#export-pdf:hover {background:#196153;}
+#export-pdf b {background:#ffffff24;color:var(--lime);}
+@media(max-width:1120px){
+  .many-bins button:nth-of-type(even) small {visibility:hidden;}
+  #dynamics .many-bins button {font-size:.67rem;}
+}
+@media(max-width:850px){
+  #run-log .log-controls {grid-template-columns:repeat(3,minmax(0,1fr));}
+  #run-log .lookup {grid-column:1/-1;}
+  .report-strip {display:block;}
+  .download-buttons {margin-top:10px;}
+  .download-buttons button {justify-content:center;flex:1;}
+}
+@media(max-width:720px){
+  .period-top {margin-inline:16px;flex-wrap:wrap;padding:12px 0 9px;}
+  .period-pills {width:100%;}
+  .period-pills button {padding-inline:4px;flex:auto;font-size:.78rem;}
+  #period-caption {font-size:.77rem;}
+  #date-filter {padding-inline:14px;}
+  #date-filter label {flex-direction:column;align-items:start;gap:4px;flex:1;}
+  #date-filter input {width:100%;min-width:115px;}
+  #dynamics .many-bins small {font-size:.65rem;min-width:3em;}
+  .form-mode button {padding:5px 7px;font-size:.74rem;}
+  .report-strip {padding:14px;}
+  .download-buttons button {padding:10px 5px;font-size:.8rem;gap:5px;}
+  .download-buttons svg {width:16px;height:16px;}
+  .match-controls {gap:6px;}
+  .match-controls select,.match-controls button,.match-controls input {font-size:.75rem;padding:4px;}
+  .performance-panels .form-cards button span:last-child {font-size:.66rem;}
+}
+@media(max-width:540px){
+  .many-bins button:nth-of-type(even):not(:focus):not(:hover) strong {display:none;}
+  .many-bins button:is(:focus,:hover) strong {display:block;z-index:1;}
+  #dynamics .pace-profile button small {max-width:3.7em;}
+  .download-buttons {gap:7px;}
+  .download-buttons button {display:grid;grid-template-columns:auto auto;gap:5px;}
+  .download-buttons button span {grid-row:2;grid-column:1/-1;}
+  .period-top {margin-inline:12px;}
+}
+@media(max-width:390px){
+  #dynamics .tools h2 {font-size:.94rem;}
+  .form-mode button {padding:5px;font-size:.68rem;}
+  .match-controls {font-size:.71rem;}
+  .period-pills button {font-size:.71rem;}
+  #dynamics #band-note {font-size:.71rem;}
+  #run-log .log-controls {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #run-log #order {grid-column:1/-1;}
+  .download-buttons button {font-size:.72rem;}
 }
