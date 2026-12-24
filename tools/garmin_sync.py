@@ -11,7 +11,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from bisect import bisect_right
 from pathlib import Path
+from statistics import median
 
 import garmin_geo as geo
 
@@ -26,6 +28,13 @@ SPORT = {"treadmill_running": "treadmill", "trail_running": "trail", "track_runn
 SPORTS = frozenset(SPORT.values()) | {"run"}
 MAX_FILES = 240
 MAX_BYTES = 24 * 1024 * 1024
+FORM_PACES = (240, 270, 300, 330, 360)
+FORM_MINIMUM = 5
+# Garmin summary field, divisor, public lower and upper limits, decimal places.
+FORM_METRICS = {
+    "gct": ("avgGroundContactTime", 1, 50, 600, 1),  # ms
+    "stride": ("avgStrideLength", 100, 0.2, 3, 3),  # cm to m per step
+}
 
 
 class SyncError(Exception):
@@ -107,6 +116,63 @@ def metrics(meters, seconds, cadence):
     return result
 
 
+def form_bins():
+    # First the overall sample, then one group per pace interval.
+    return [{} for _ in range(len(FORM_PACES) + 2)]
+
+
+def collect_form(samples, run, row):
+    """Read only the two summary values. Never attach them to a published run."""
+    if run["sport"] == "treadmill":
+        return
+    index = 1 + bisect_right(FORM_PACES, run["pace"])
+    for key, (field, divisor, low, high, _) in FORM_METRICS.items():
+        raw = row.get(field)
+        if type(raw) not in (int, float) or not low * divisor <= raw <= high * divisor:
+            continue
+        value = raw / divisor
+        for group in (samples[0], samples[index]):
+            group.setdefault(key, []).append(value)
+
+
+def summarize_form(samples):
+    return [{key: [len(values), round(median(values), FORM_METRICS[key][-1])]
+             for key, values in group.items() if len(values) >= FORM_MINIMUM}
+            for group in samples]
+
+
+def validate_form(groups, activities):
+    error = "Invalid running form aggregates."
+    if (not isinstance(groups, list) or len(groups) != len(FORM_PACES) + 2 or
+            not groups[0]):
+        raise SyncError(error)
+    eligible = [0] * len(groups)
+    for run in activities:
+        if run["sport"] != "treadmill":
+            eligible[0] += 1
+            eligible[1 + bisect_right(FORM_PACES, run["pace"])] += 1
+    for group, limit in zip(groups, eligible):
+        if not isinstance(group, dict) or group.keys() - FORM_METRICS.keys():
+            raise SyncError(error)
+        for key, pair in group.items():
+            if not isinstance(pair, list) or len(pair) != 2:
+                raise SyncError(error)
+            count, value = pair
+            _, _, low, high, decimals = FORM_METRICS[key]
+            if (type(count) is not int or not FORM_MINIMUM <= count <= limit or
+                    type(value) not in (int, float) or not low <= value <= high or
+                    round(value, decimals) != value):
+                raise SyncError(error)
+    for key in FORM_METRICS:
+        total = groups[0][key][0] if key in groups[0] else 0
+        shown = sum(group[key][0] for group in groups[1:] if key in group)
+        # A missing bin can contain at most four usable readings for this metric.
+        hidden = sum(min(limit, FORM_MINIMUM - 1)
+                     for group, limit in zip(groups[1:], eligible[1:]) if key not in group)
+        if not shown <= total <= shown + hidden:
+            raise SyncError(error)
+
+
 def extract_laps(raw):
     from garmin_fit_sdk import Decoder, Stream
     if raw.startswith(b"PK"):
@@ -170,7 +236,7 @@ def validate(feed):
                 not number(entry.get("pace")) or
                 ("cad" in entry and (not number(entry["cad"]) or entry["cad"] > 350))):
             raise SyncError("Unexpected data in the metrics feed.")
-    if (not isinstance(feed, dict) or set(feed) - {"version", "revision", "activities"} or
+    if (not isinstance(feed, dict) or set(feed) - {"version", "revision", "activities", "form"} or
             type(feed.get("revision", 0)) is not int or not 0 <= feed.get("revision", 0) < 10**9 or
             feed.get("version") not in (2, 3, 4) or not isinstance(feed.get("activities"), list)):
         raise SyncError("Invalid feed structure.")
@@ -180,6 +246,10 @@ def validate(feed):
             raise SyncError("Invalid splits.")
         for lap in run["laps"]:
             check(lap, "split")
+    if "form" in feed:
+        if feed["version"] != 4:
+            raise SyncError("Unexpected running form aggregates.")
+        validate_form(feed["form"], feed["activities"])
 
 
 def compatible(summary, laps):
@@ -200,6 +270,7 @@ def build(rows, previous, fetch_laps, retry=False):
         return run["dist"], run["pace"], run.get("cad")
 
     candidates = []
+    samples = form_bins()
     seen = set()
     for row in rows:
         owner = row.get("ownerDisplayName")
@@ -226,6 +297,7 @@ def build(rows, previous, fetch_laps, retry=False):
             if city:
                 summary["city"] = city
             candidates.append((uid, summary))
+            collect_form(samples, summary, row)
 
     previous_runs = []
     if previous.get("version") in (2, 3, 4):
@@ -267,10 +339,14 @@ def build(rows, previous, fetch_laps, retry=False):
                 print("Split coverage differs from summary.")
         activities.append({**summary, "laps": laps})
     version = 4
-    unchanged = previous.get("version") == version and previous_runs == activities
+    form = summarize_form(samples)
+    unchanged = (previous.get("version") == version and previous_runs == activities and
+                 previous.get("form") == (form if form[0] else None))
     revision = previous.get("revision", 0) if previous.get("version") in (2, 3, 4) else 0
     feed = {"version": version, "revision": revision if revision and unchanged else revision + 1,
             "activities": activities}
+    if form[0]:
+        feed["form"] = form
     validate(feed)
     return feed
 

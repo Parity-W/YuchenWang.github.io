@@ -114,6 +114,76 @@ class TestGarmin(unittest.TestCase):
         self.assertEqual(upgraded["activities"][0]["sport"], "treadmill")
         self.assertEqual(upgraded["revision"], 5)
 
+    def test_grouped_running_form_uses_summary_medians_and_excludes_treadmills(self):
+        rows = [activity(activityId=i, distance=1000, duration=pace,
+                         avgGroundContactTime=210.234 + j, avgStrideLength=122.34 + j)
+                for i, (pace, j) in enumerate((p, n)
+                    for p in (239.999, 240, 270, 300, 330, 360) for n in range(5))]
+        for kind in ("treadmill_running", "cycling"):
+            rows.append(activity(activityId=len(rows), activityType={"typeKey": kind},
+                                 avgGroundContactTime=500, avgStrideLength=220))
+        feed = api.build(rows, {}, lambda _: [])
+        self.assertEqual(len(feed["activities"]), 31)
+        self.assertEqual(feed["form"][0], {"gct": [30, 212.2], "stride": [30, 1.243]})
+        self.assertEqual(feed["form"][1:], [{"gct": [5, 212.2], "stride": [5, 1.243]}] * 6)
+        for run in feed["activities"]:
+            self.assertEqual(set(run), {"sport", "date", "dist", "pace", "cad", "laps"})
+        for field in ("avgGroundContactTime", "avgStrideLength", "startLatitude", "activityId"):
+            self.assertNotIn(field, json.dumps(feed))
+
+    def test_form_threshold_per_metric_and_revision_changes(self):
+        rows = [activity(activityId=i, distance=1000, duration=pace, avgGroundContactTime=200 + i)
+                for i, pace in enumerate((239.9996, 241, 242, 243, 244, 270))]
+        for row in rows[1:]:
+            row["avgStrideLength"] = 110
+        first = api.build(rows, {}, lambda uid: [{"dist": 1, "pace": rows[int(uid)]["duration"]}])
+        self.assertEqual(first["form"], [{"gct": [6, 202.5], "stride": [5, 1.1]},
+                                         {}, {"gct": [5, 202]}, {}, {}, {}, {}])
+        self.assertEqual(api.build(rows, first, self.fail), first)
+        rows[2]["avgGroundContactTime"] = 240
+        updated = api.build(rows, first, self.fail)
+        self.assertEqual(updated["activities"], first["activities"])
+        self.assertEqual(updated["revision"], first["revision"] + 1)
+        self.assertEqual(updated["form"][0]["gct"], [6, 203.5])
+        for row in rows[:2]:
+            row.update(avgGroundContactTime=None, avgStrideLength=0)
+        removed = api.build(rows, updated, self.fail)
+        self.assertNotIn("form", removed)
+        self.assertEqual(removed["revision"], updated["revision"] + 1)
+        self.assertEqual(api.build(rows, removed, self.fail), removed)
+
+    def test_form_drops_invalid_private_readings(self):
+        for value in (None, False, "123", [], {}, float("inf"), float("nan"), -1, 0, 19, 601):
+            rows = [activity(activityId=i, avgStrideLength=value, avgGroundContactTime=value)
+                    for i in range(5)]
+            self.assertNotIn("form", api.build(rows, {}, lambda _: []))
+
+    def test_form_cache_allows_only_valid_grouped_metrics(self):
+        runs = [activity(activityId=i, distance=1000, duration=240 + i,
+                         avgGroundContactTime=220) for i in range(5)]
+        runs += [activity(activityId=12, activityType={"typeKey": "treadmill_running"})]
+        feed = api.build(runs, {}, lambda _: [])
+        valid = {"gct": [5, 220]}
+        blank = [{} for _ in range(6)]
+        for bad in (None, {}, [valid], [valid] + blank + [{}], [{}] + blank,
+                    [valid] + blank, [valid, valid] + blank[1:],
+                    [valid, {}, {"stride": [5, 1.2]}] + blank[2:],
+                    [valid, {"gps": [5, 50]}] + blank[1:], [valid, []] + blank[1:]):
+            with self.assertRaises(api.SyncError):
+                api.validate({**feed, "form": bad})
+        for pair in ([5], [5, 220, 1], "private", [True, 220], [5.0, 220], [4, 220],
+                     [6, 220], [5, 0], [5, 601], [5, 200.01], [5, "220"], [5, float("nan")]):
+            with self.assertRaises(api.SyncError):
+                api.validate({**feed, "form": [{"gct": pair}] + feed["form"][1:]})
+        with self.assertRaises(api.SyncError):
+            api.validate({"version": 3, "activities": [], "form": feed["form"]})
+        for key in ("gct", "stride"):
+            with self.assertRaises(api.SyncError):
+                api.validate({"version": 4, "activities": [{**feed["activities"][0], key: 100}]})
+            with self.assertRaises(api.SyncError):
+                api.validate({"version": 4, "activities": [
+                    {**feed["activities"][0], "laps": [{"dist": 1, "pace": 240, key: 100}]}]})
+
     def test_limit_preserves_completed_splits_and_stops_downloads(self):
         rows = [activity(activityId=i, duration=503+i) for i in range(3)]
         calls = []
