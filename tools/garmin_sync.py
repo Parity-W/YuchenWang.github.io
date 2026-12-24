@@ -13,7 +13,6 @@ import urllib.request
 import zipfile
 from bisect import bisect_right
 from pathlib import Path
-from statistics import median
 
 import garmin_geo as geo
 
@@ -28,6 +27,9 @@ SPORT = {"treadmill_running": "treadmill", "trail_running": "trail", "track_runn
 SPORTS = frozenset(SPORT.values()) | {"run"}
 MAX_FILES = 240
 MAX_BYTES = 24 * 1024 * 1024
+VERSION = 5
+CACHE_VERSIONS = (2, 3, 4, VERSION)
+# Only the old v4 aggregate cache uses pace bins and a minimum group size.
 FORM_PACES = (240, 270, 300, 330, 360)
 FORM_MINIMUM = 5
 # Garmin summary field, divisor, public lower and upper limits, decimal places.
@@ -107,7 +109,7 @@ def number(value, zero=False):
 
 
 def metrics(meters, seconds, cadence):
-    """The only conversion from Garmin readings to public measurements."""
+    """Core measurements allowed on both runs and laps."""
     if not number(meters) or not number(seconds) or meters < 1 or seconds < 1:
         return None
     result = {"dist": round(meters / 1000, 5), "pace": round(seconds * 1000 / meters, 3)}
@@ -116,32 +118,24 @@ def metrics(meters, seconds, cadence):
     return result
 
 
-def form_bins():
-    # First the overall sample, then one group per pace interval.
-    return [{} for _ in range(len(FORM_PACES) + 2)]
-
-
-def collect_form(samples, run, row):
-    """Read only the two summary values. Never attach them to a published run."""
+def add_form(run, row):
+    """Publish only approved averages from non-treadmill activity summaries."""
     if run["sport"] == "treadmill":
         return
-    index = 1 + bisect_right(FORM_PACES, run["pace"])
-    for key, (field, divisor, low, high, _) in FORM_METRICS.items():
+    for key, (field, divisor, low, high, decimals) in FORM_METRICS.items():
         raw = row.get(field)
-        if type(raw) not in (int, float) or not low * divisor <= raw <= high * divisor:
-            continue
-        value = raw / divisor
-        for group in (samples[0], samples[index]):
-            group.setdefault(key, []).append(value)
+        if type(raw) in (int, float) and low * divisor <= raw <= high * divisor:
+            run[key] = round(raw / divisor, decimals)
 
 
-def summarize_form(samples):
-    return [{key: [len(values), round(median(values), FORM_METRICS[key][-1])]
-             for key, values in group.items() if len(values) >= FORM_MINIMUM}
-            for group in samples]
+def valid_form_value(key, value):
+    _, _, low, high, decimals = FORM_METRICS[key]
+    return (type(value) in (int, float) and low <= value <= high and
+            round(value, decimals) == value)
 
 
-def validate_form(groups, activities):
+def validate_legacy_form(groups, activities):
+    """Accept the previous v4 aggregates for migration, never copy them to v5."""
     error = "Invalid running form aggregates."
     if (not isinstance(groups, list) or len(groups) != len(FORM_PACES) + 2 or
             not groups[0]):
@@ -158,10 +152,8 @@ def validate_form(groups, activities):
             if not isinstance(pair, list) or len(pair) != 2:
                 raise SyncError(error)
             count, value = pair
-            _, _, low, high, decimals = FORM_METRICS[key]
             if (type(count) is not int or not FORM_MINIMUM <= count <= limit or
-                    type(value) not in (int, float) or not low <= value <= high or
-                    round(value, decimals) != value):
+                    not valid_form_value(key, value)):
                 raise SyncError(error)
     for key in FORM_METRICS:
         total = groups[0][key][0] if key in groups[0] else 0
@@ -217,13 +209,18 @@ def validate(feed):
         if not isinstance(entry, dict):
             raise SyncError("Invalid measurement.")
         allowed = {"dist", "pace", "cad"} | ({"laps"} if kind == "run" else set())
-        if kind == "run" and feed["version"] == 4:
+        if kind == "run" and feed["version"] >= 4:
             allowed.add("sport")
             if not isinstance(entry.get("sport"), str) or entry["sport"] not in SPORTS:
                 raise SyncError("Invalid run type.")
-        if kind == "run" and feed["version"] in (3, 4):
+            if feed["version"] == 5 and entry["sport"] != "treadmill":
+                allowed.update(FORM_METRICS)
+                for key in FORM_METRICS:
+                    if key in entry and not valid_form_value(key, entry[key]):
+                        raise SyncError("Invalid running form average.")
+        if kind == "run" and feed["version"] >= 3:
             allowed.update(("date", "city"))
-            if "date" in entry or "city" in entry:
+            if feed["version"] == 5 or "date" in entry or "city" in entry:
                 try:
                     date = dt.date.fromisoformat(entry["date"]).isoformat()
                     if date != entry["date"] or date < START:
@@ -238,7 +235,8 @@ def validate(feed):
             raise SyncError("Unexpected data in the metrics feed.")
     if (not isinstance(feed, dict) or set(feed) - {"version", "revision", "activities", "form"} or
             type(feed.get("revision", 0)) is not int or not 0 <= feed.get("revision", 0) < 10**9 or
-            feed.get("version") not in (2, 3, 4) or not isinstance(feed.get("activities"), list)):
+            type(feed.get("version")) is not int or feed["version"] not in CACHE_VERSIONS or
+            not isinstance(feed.get("activities"), list)):
         raise SyncError("Invalid feed structure.")
     for run in feed["activities"]:
         check(run, "run")
@@ -249,7 +247,7 @@ def validate(feed):
     if "form" in feed:
         if feed["version"] != 4:
             raise SyncError("Unexpected running form aggregates.")
-        validate_form(feed["form"], feed["activities"])
+        validate_legacy_form(feed["form"], feed["activities"])
 
 
 def compatible(summary, laps):
@@ -270,7 +268,6 @@ def build(rows, previous, fetch_laps, retry=False):
         return run["dist"], run["pace"], run.get("cad")
 
     candidates = []
-    samples = form_bins()
     seen = set()
     for row in rows:
         owner = row.get("ownerDisplayName")
@@ -296,13 +293,15 @@ def build(rows, previous, fetch_laps, retry=False):
             city = geo.city(row, approved=True)
             if city:
                 summary["city"] = city
+            add_form(summary, row)
             candidates.append((uid, summary))
-            collect_form(samples, summary, row)
 
     previous_runs = []
-    if previous.get("version") in (2, 3, 4):
+    revision = 0
+    if previous.get("version") in CACHE_VERSIONS:
         validate(previous)
         previous_runs = previous["activities"]
+        revision = previous.get("revision", 0)
     counts = Counter(key(run) for _, run in candidates)
     old_counts = Counter(map(key, previous_runs))
     cached = {key(run): run for run in previous_runs
@@ -338,15 +337,9 @@ def build(rows, previous, fetch_laps, retry=False):
             elif new_laps:
                 print("Split coverage differs from summary.")
         activities.append({**summary, "laps": laps})
-    version = 4
-    form = summarize_form(samples)
-    unchanged = (previous.get("version") == version and previous_runs == activities and
-                 previous.get("form") == (form if form[0] else None))
-    revision = previous.get("revision", 0) if previous.get("version") in (2, 3, 4) else 0
-    feed = {"version": version, "revision": revision if revision and unchanged else revision + 1,
+    unchanged = previous.get("version") == VERSION and previous_runs == activities
+    feed = {"version": VERSION, "revision": revision if revision and unchanged else revision + 1,
             "activities": activities}
-    if form[0]:
-        feed["form"] = form
     validate(feed)
     return feed
 
@@ -405,6 +398,9 @@ def main():
     count_treadmill = sum(row["sport"] == "treadmill" for row in result["activities"])
     count_laps = sum(bool(row["laps"]) for row in result["activities"])
     print(f"Run coverage: {len(result['activities'])} runs, {count_treadmill} treadmill, {count_laps} with splits.")
+    count_gct = sum("gct" in row for row in result["activities"])
+    count_stride = sum("stride" in row for row in result["activities"])
+    print(f"Non-treadmill averages: {count_gct} ground contact, {count_stride} step length.")
     if not result["activities"]:
         print("No eligible running summaries.")
     elif any(not r["laps"] for r in result["activities"]):
