@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=1440, minimum-scale=0.1">
   <meta name="color-scheme" content="only light">
   <meta name="theme-color" content="#104a40">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Run Atlas</title>
   <link rel="icon" type="image/svg+xml" href="atlas.svg">
   <link rel="stylesheet" href="atlas.css?v=5">
@@ -14,22 +16,71 @@
   <link rel="stylesheet" href="journey.css?v=3">
   <link rel="stylesheet" href="sport.css?v=2">
   <link rel="stylesheet" href="analysis.css?v=2">
+  <link rel="stylesheet" href="entry.css?v=1">
   <script defer src="sport.js?v=2"></script>
   <script defer src="routes.js"></script>
   <script defer src="efforts.js?v=2"></script>
   <script defer src="cities.js?v=1"></script>
   <script defer src="activity.js?v=8"></script>
-  <script defer src="journey.js?v=8"></script>
-  <script defer src="home.js?v=7"></script>
+  <script defer src="journey.js?v=9"></script>
+  <script defer src="home.js?v=8"></script>
   <script defer src="log.js?v=6"></script>
   <script defer src="insights.js?v=5"></script>
-  <script defer src="period.js?v=1"></script>
+  <script defer src="period.js?v=2"></script>
   <script defer src="workbook.js?v=1"></script>
   <script defer src="report.js?v=1"></script>
   <script defer src="form.js?v=2"></script>
-  <script defer src="atlas.js?v=14"></script>
+  <script defer src="fit-import.js?v=1"></script>
+  <script defer src="session.js?v=1"></script>
+  <script defer src="atlas.js?v=15"></script>
 </head>
-<body>
+<body class="at-entry">
+  <section id="welcome" aria-label="Welcome to Run Atlas">
+    <svg class="terrain" viewBox="0 0 1440 900" aria-hidden="true" preserveAspectRatio="none"></svg>
+    <div class="entry">
+      <div class="entry-brand">
+        <svg class="track-mark" viewBox="0 0 120 120" aria-hidden="true">
+          <g transform="rotate(-35 60 60)">
+            <rect x="9" y="29" width="102" height="62" rx="31" pathLength="1"/>
+            <rect x="22" y="42" width="76" height="36" rx="18" pathLength="1"/>
+            <circle cx="80" cy="29" r="6"/>
+          </g>
+        </svg>
+        <h1>Run Atlas<span>.</span></h1>
+      </div>
+      <div id="choices">
+        <p>Explore the demo or open your own running log.</p>
+        <div class="entry-actions">
+          <button id="demo" class="primary">Demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+          <button id="login">Log in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h6v16h-6M3 12h12m-5-5 5 5-5 5"/></svg></button>
+        </div>
+      </div>
+      <section id="personal" hidden aria-labelledby="personal-title">
+        <h2 id="personal-title" tabindex="-1">Private session</h2>
+        <p id="session-period"></p>
+        <div id="file-choice">
+          <p><a href="https://connect.garmin.com/app/activities" target="_blank" rel="noopener noreferrer">Log in to Garmin Connect ↗</a> and select a run. Choose <b>Export Original</b> from the gear menu. Open the downloaded file here.</p>
+          <input type="file" id="activity-files" accept=".fit,.zip" multiple hidden>
+          <button type="button" id="choose-files" class="primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v2h18v-2M12 3v12M7 10l5 5 5-5"/></svg>
+            Choose FIT or ZIP files
+          </button>
+          <p class="fine">You can also drop files here. They stay in this tab.</p>
+          <a class="connector-help" href="https://github.com/Parity-W/YuchenWang.github.io/blob/master/tools/Atlas-Connector.md" target="_blank" rel="noopener noreferrer">Using a Personal API key? Run the local plug-in ↗</a>
+        </div>
+        <div id="sync-progress" hidden>
+          <progress aria-label="Reading activities"></progress>
+          <p role="status"></p>
+        </div>
+        <p id="entry-error" role="alert" hidden></p>
+        <button id="entry-back">← Back</button>
+      </section>
+      <noscript>Enable JavaScript to open Run Atlas.</noscript>
+    </div>
+    <a id="source-link" href="https://github.com/Parity-W/YuchenWang.github.io/blob/master/tools/Atlas-Connector.md" target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg> Open-source plug-in ↗
+    </a>
+  </section>
   <a class="skip-link" href="#content">Skip to content</a>
   <header class="site-header">
     <div class="mast">
@@ -48,11 +99,21 @@
         <a href="#analysis">Analysis</a>
         <a href="#share">Share</a>
       </nav>
+      <div class="session-tools">
+        <span id="session-kind"></span>
+        <button id="exit-session">Exit demo</button>
+      </div>
       <a class="connect" href="https://connect.garmin.com/app/activities" target="_blank" rel="noopener noreferrer">Garmin Connect ↗</a>
     </div>
   </header>
   <main id="content" tabindex="-1">
     <noscript>Enable JavaScript to explore the running log and Hong Kong routes.</noscript>
   </main>
+  <footer id="more-runs" hidden>
+    <span>To load more history, contact</span>
+    <a href="https://www.instagram.com/minuspin/" target="_blank" rel="noopener noreferrer">Instagram @minuspin ↗</a>
+    <span>Rednote <strong>26262729828</strong></span>
+    <small>Never send your API key.</small>
+  </footer>
 </body>
 </html>

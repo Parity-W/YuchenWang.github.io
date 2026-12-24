@@ -1,5 +1,9 @@
 # Run Atlas · Garmin Connect
 
+## Choose a session
+
+Choose **Demo** to see the public log. Bookmarks to individual activities and tabs open after you choose Demo. **Log in** links to Garmin Connect and opens a private, one-month dashboard from your FIT or ZIP exports. Read the [personal connector guide](Atlas-Connector.md) for file limits, the optional local Personal API client and how data stays separate. Public sync and publishing below apply only to Demo.
+
 ## Reading the dashboard
 
 - **Home** shows running totals, training periods and a heatmap. The calendar uses Garmin's local day for each activity and Hong Kong time for today. A streak counts consecutive days ending today or yesterday. The heatmap opens on distance for the current year. Choose another calendar year or switch to running time. Each active day combines every session, including treadmill runs. Use the arrow keys to browse days and Enter to filter the run list.

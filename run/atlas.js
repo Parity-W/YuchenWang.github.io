@@ -215,7 +215,7 @@ function pacing(key) {
       <td>${Number.isFinite(change) ? `<div class="delta"><span><i style="width:${50*Math.abs(change)/range}%;${change < 0 ? 'right:50%' : 'left:50%'}"></i></span>${signed(change,1)}</div>` : '—'}</td>
       <td>${cv.toFixed(1)}%</td></tr>`).join('')}</tbody></table>
       ${rows.length > 8 ? `<button id="expand-pacing" aria-expanded="false">Show all ${rows.length} runs</button>` : ''}
-      <p class="note">${available} of ${pool.length} runs have both blocks for this metric. Δ = last block minus first. ${key === 'pace' ? 'Negative means a faster finish.' : 'Block averages are weighted by time.'}
+      <p class="note">Runs with both blocks for this metric · ${available} of ${pool.length}. Δ = last block minus first. ${key === 'pace' ? 'Negative means a faster finish.' : 'Block averages are weighted by time.'}
       Blocks cover equal distances, skipping partial laps and any unpaired middle lap.
       Pace CV is the standard deviation of all full-split paces divided by their mean. Lower values mean steadier pacing.</p>`;
   const more = document.getElementById('expand-pacing');
@@ -281,14 +281,14 @@ function showAnalysis() {
   main.innerHTML = `<section id="overview" aria-label="Analysis overview">
       ${periodPicker(activeReport)}${overview(activeReport.runs)}
     </section>
-    <div class="analysis-scope"><h2>Performance</h2><span>${pool.length} runs · Treadmill excluded</span></div>
+    <div class="analysis-scope"><h2>Performance</h2><span>${pool.length} ${pool.length===1?'run':'runs'} · Treadmill excluded</span></div>
     <div class="performance-panels">
       <section class="panel" id="dynamics"></section>
       <section class="panel" id="best-efforts"></section>
     </div>
     <div class="deep-dives">
     <details id="comparison-panel">
-      <summary>Split comparison <span>${splits.length} runs</span></summary>
+      <summary>Split comparison <span>${splits.length} ${splits.length===1?'run':'runs'}</span></summary>
       <div class="tools">
         <h2>First vs last</h2>
         <select aria-label="Comparison metric" id="compare">
@@ -350,9 +350,10 @@ function showAnalysis() {
 
 // Preserve bookmarks from the old Data, Log and Splits tabs.
 function render(navigating=false, firstFeed=false) {
+  if(atlasMode==='welcome') return;
   const [path,params] = location.hash.slice(1).split('?');
   const [name, original] = path.split('/');
-  const id=Object.hasOwn(previousLinks,original)?previousLinks[original]:original;
+  const id=!privateSession()&&Object.hasOwn(previousLinks,original)?previousLinks[original]:original;
   if (name === 'content') return main.focus();
   const fromHome=main.dataset.view==='home';
   if(fromHome) leaveHome();
@@ -364,7 +365,7 @@ function render(navigating=false, firstFeed=false) {
   if(fromHome && page==='analysis') rangeState.mode='all';
   if (detail) current = id ? runs.find(r => r.id === id) : current || runs[0];
   else if(page==='analysis') {
-    if(city && Object.hasOwn(cityCenters,city)) {
+    if(!privateSession() && city && Object.hasOwn(cityCenters,city)) {
       Object.assign(logState,logDefaults,{sport:'',query:city});
       section='log';
     } else if(type==='treadmill'||type==='all'||name==='log'||name==='data') {
@@ -375,12 +376,12 @@ function render(navigating=false, firstFeed=false) {
   for (const link of document.querySelectorAll('.primary-nav a')) {
     if (link.hash === '#' + page) {
       link.setAttribute('aria-current','page');
-      document.title = detail && current ? label(current)+' · Analysis · Run Atlas' :
+      document.title = privateSession() ? 'Private session · Run Atlas' : detail && current ? label(current)+' · Analysis · Run Atlas' :
         link.textContent + ' · Run Atlas';
     } else link.removeAttribute('aria-current');
   }
   main.dataset.view = detail ? 'data' : page;
-  if(!lastUpdate && page!=='share') {
+  if(!privateSession() && !lastUpdate && page!=='share') {
     main.innerHTML='<section class="panel"><p id="sync-state" role="status">'+syncStatus+'</p><button id="retry-feed" '+(awaitingFeed?'hidden':'')+'>Try again</button></section>';
     document.getElementById('retry-feed').onclick=refreshFeed;
     return;
@@ -409,16 +410,15 @@ document.querySelector('.skip-link').onclick = e => { e.preventDefault(); main.f
 const feedURL = 'https://raw.githubusercontent.com/Parity-W/YuchenWang.github.io/run-data/garmin.json';
 let lastUpdate = '', revision = 0, checking = false;
 let awaitingFeed = true;
-render(false,true);
-
 async function refreshFeed() {
-  if (checking || document.hidden) return;
+  if (atlasMode!=='demo' || checking || document.hidden) return;
   checking = true;
   try {
     const response = await fetch(feedURL + '?minute=' + Math.floor(Date.now()/60000),
       {credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
     if (!response.ok) throw Error('Feed unavailable');
     const body = await response.text();
+    if(atlasMode!=='demo') return;
     const feed = JSON.parse(body);
     if(feed.version<4) throw Error('Garmin activity dates required');
     const fresh = importActivities(feed);
@@ -445,6 +445,7 @@ async function refreshFeed() {
       }
     }
   } catch {
+    if(atlasMode!=='demo') return;
     awaitingFeed = false;
     syncStatus = 'Garmin is temporarily unavailable.'+(lastUpdate?' Showing the last loaded runs.':'');
     if(!lastUpdate && main.dataset.view!=='share') render();
@@ -454,6 +455,6 @@ async function refreshFeed() {
     if (state) state.textContent = syncStatus;
   }
 }
-refreshFeed();
+startAtlas();
 setInterval(refreshFeed,60000);
 document.addEventListener('visibilitychange',refreshFeed);

@@ -13,9 +13,13 @@ function homeTotals(list) {
   return {km:sum(list.map(r => r.summary.dist)), time:sum(list.map(r => r.summary.time))};
 }
 
+function privateHome() {
+  return typeof privateSession === 'function' && privateSession();
+}
+
 function homeToday() {
   // Convert to a calendar day before shifting days or grouping weeks.
-  const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Hong_Kong', year:'numeric',
+  const parts = new Intl.DateTimeFormat('en-CA', {timeZone:privateHome() ? undefined : 'Asia/Hong_Kong', year:'numeric',
     month:'2-digit', day:'2-digit'}).formatToParts(new Date());
   const part = key => parts.find(item => item.type === key).value;
   return [part('year'),part('month'),part('day')].join('-');
@@ -63,7 +67,8 @@ function streakInfo(days, today) {
 
 function homePeriods(dated, days, now) {
   const millis = Date.parse(now);
-  if (!dated.length) {
+  const windowDates = privateHome() ? sessionDates() : null;
+  if (!dated.length && !windowDates) {
     // Distance and sequence remain available even when no days may be disclosed.
     const recent = runs.filter(r => r.synced);
     const cards = (recent.length ? [['All runs',runs],['Last 30 runs',recent.slice(0,30)],['Last 7 runs',recent.slice(0,7)]] :
@@ -86,12 +91,19 @@ function homePeriods(dated, days, now) {
     ['month',homeMonths[m]+' '+y,Date.UTC(y,m),Date.UTC(y,m-1),new Date(Date.UTC(y,m+1,0)).getUTCDate(),n=>new Date(n).getUTCDate()-1],
     ['week','This week',monday(millis),monday(millis)-7*oneDay,7,n=>(n-monday(millis))/oneDay]
   ];
+  const importedStart=windowDates && Date.parse(windowDates.start);
+  if (windowDates) periods[0]=['year','Past month',importedStart,importedStart,
+    1+(millis-importedStart)/oneDay,n=>(n-importedStart)/oneDay];
   const cards = periods.map(([key,title,start,before,size,bin]) => {
     const bars = Array(size).fill(0), items = [], earlier = [];
     for (const r of dated) {
       const n = Date.parse(dayOf(r));
       if (n >= start && n <= millis) { items.push(r); bars[bin(n)] += r.summary.dist; }
       if (n >= before && n < start) earlier.push(r);
+    }
+    // A partial preceding month would give a misleading comparison.
+    if (windowDates && (key==='year' || before<importedStart)) {
+      return homePeriod(key,title,items,bars,dateSpan(homeDay(Math.max(start,importedStart)),now));
     }
     const last = earlier.length ? homeTotals(earlier).km.toFixed(1)+' km' : 'No dated runs';
     return homePeriod(key,title,items,bars,last+' last '+key);
@@ -142,6 +154,7 @@ function homeDaySummary(day,list) {
 
 function homeHeatmap(dated,days,years,now) {
   const timed = homeState.metric === 'time';
+  const coverage = privateHome() ? sessionDates() : null;
   const year = +homeState.year, week = 7*oneDay;
   const start = Date.UTC(year,0), end = Date.UTC(year+1,0);
   const first = monday(start), columns = Math.ceil((end-first)/week);
@@ -161,7 +174,8 @@ function homeHeatmap(dated,days,years,now) {
       const current=day===now ? 'aria-current="date"' : '';
       const stamp=`<span aria-hidden="true">${+day.slice(-2)}</span>`;
       if (!list) {
-        cells+=`<i class="${day>now?'upcoming':'level-0'}" ${current} title="${day}${day>now?'':' · No recorded runs'}">${stamp}</i>`;
+        const outside=coverage && (day<coverage.start || day>coverage.end);
+        cells+=`<i class="${day>now||outside?'upcoming':'level-0'}" ${current} title="${day}${day>now?'':outside?' · Outside import':' · No recorded runs'}">${stamp}</i>`;
         continue;
       }
       active++;
@@ -235,12 +249,12 @@ function homeList() {
     <div class="home-list-tools">
       <div class="distance-switch" role="group" aria-label="Minimum distance">
       ${[0,5,10,21].map(n=>`<button data-km="${n}" aria-pressed="${n===minimum}">${n?n+' km+':'All'}</button>`).join('')}</div>
-      ${day?`<button id="clear-day" aria-label="Show all dates">${day} ×</button>`:`<small>${items.length} runs</small>`}
+      ${day?`<button id="clear-day" aria-label="Show all dates">${day} ×</button>`:`<small>${items.length} ${items.length===1?'run':'runs'}</small>`}
     </div>
     ${visible.length?`<table><thead><tr><th>Activity</th><th>km</th><th>Time</th><th>Pace /km</th><th class="wide">spm</th></tr></thead>
     <tbody>${visible.map(r=>`<tr><th scope="row"><a href="#analysis/${r.id}">${sportIcon(r)}<span class="home-run-label">${activityText(r,' ↗')}</span></a></th><td>${r.summary.dist.toFixed(2)}</td>
       <td>${clock(r.summary.time)}</td><td>${clock(pace(r.summary))}</td><td class="wide">${measureRun(r,'cad')}</td></tr>`).join('')}</tbody>
-    </table>`:'<p class="home-note">No runs match these filters.</p>'}
+    </table>`:`<p class="home-note">${privateHome() && !runs.length ? 'No runs were imported for the past month.' : 'No runs match these filters.'}</p>`}
     ${items.length>page?`<div class="home-pager"><span>${from+1}–${from+visible.length} of ${items.length}</span>
       <button id="home-prev" ${from?'':'disabled'}>← Previous</button><button id="home-next" ${from+page>=items.length?'disabled':''}>Next →</button></div>`:''}`;
   for (const b of area.querySelectorAll('[data-km]')) b.onclick=()=>{
@@ -283,9 +297,9 @@ function showHome() {
     ${homeProfile()}
     <div id="journey-card" class="home-card"></div>
     <div class="home-side"><section class="home-card home-best">
-      <div class="home-line"><h2>Personal bests</h2><a href="#analysis?section=records">Analysis →</a></div>
+      <div class="home-line"><h2>${privateHome()?'Best efforts this period':'Personal bests'}</h2><a href="#analysis?section=records">Analysis →</a></div>
       <dl>${records.map(r=>`<div><dt>${r.dist} km</dt><dd>${clock(r.time)}</dd></div>`).join('')}</dl>
-      <p class="home-note">Fastest consecutive 1 km laps.</p>
+      <p class="home-note">${privateHome() && !records.length ? 'No qualifying 1 km laps in this period.' : 'Fastest consecutive 1 km laps.'}</p>
     </section><div id="home-month">${homeCalendar(days)}</div></div></div>
   </div><p class="home-note" role="status" id="sync-state">${syncStatus}</p>`;
   homeList();

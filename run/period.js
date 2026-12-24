@@ -27,6 +27,12 @@ function analysisDates(state,all,today) {
     compareEnd=homeDay(Date.parse(start)-oneDay);
     compareStart=homeDay(Date.parse(compareEnd)-(Date.parse(end)-Date.parse(start)));
   }
+  if(typeof privateSession==='function' && privateSession()) {
+    const range=sessionDates();
+    if(state.mode==='all'||start<range.start) start=range.start;
+    if(state.mode==='all'||end>range.end) end=range.end;
+    if(compareStart<range.start) compareStart=compareEnd='';
+  }
   return {start,end,compareStart,compareEnd,label:dateSpan(start,end)};
 }
 
@@ -90,14 +96,15 @@ function bestSplits(list) {
 
 function periodPicker(report) {
   const {mode}=rangeState;
+  const range=privateSession()?sessionDates():{start:'1970-01-01',end:homeToday()};
   return `<div class="period-top">
     <div class="period-pills" role="group" aria-label="Analysis period">
-      ${periodChoices.map(([key,label])=>`<button data-period="${key}" aria-pressed="${mode===key}">${label}</button>`).join('')}
+      ${periodChoices.map(([key,label])=>`<button data-period="${key}" aria-pressed="${mode===key}">${privateSession()&&key==='all'?'Imported month':label}</button>`).join('')}
     </div>
     <span id="period-caption">${report.label}</span></div>
     <form id="date-filter" hidden>
-      <label>From <input id="period-from" type="date" min="1970-01-01" max="${homeToday()}" value="${report.start}" required></label>
-      <label>To <input id="period-to" type="date" min="1970-01-01" max="${homeToday()}" value="${report.end}" required></label>
+      <label>From <input id="period-from" type="date" min="${range.start}" max="${range.end}" value="${report.start}" required></label>
+      <label>To <input id="period-to" type="date" min="${range.start}" max="${range.end}" value="${report.end}" required></label>
       <button id="apply-period">Apply</button>
       <button id="cancel-period" type="button">Cancel</button>
     </form>`;

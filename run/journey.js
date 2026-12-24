@@ -3,7 +3,7 @@
 // A location here is a public city center. No watch coordinates or map services.
 let journeyRegions;
 // Remember the selected tab when a feed refresh or a return to Home rebuilds the map.
-let selectedRegion=0;
+let selectedRegion;
 function cityTour(list) {
   const places = new Map();
   for (const r of list) {
@@ -26,6 +26,18 @@ function regionalTours(list, shapes) {
   });
 }
 
+function journeyCityLinks(host,cities) {
+  const local=privateHome();
+  host.innerHTML=cities.map((p,i)=>
+    `<a href="#analysis?${local ? 'section=log' : 'city='+encodeURIComponent(p.name)}" data-place="${i}">
+      <b>${p.name} ↗</b><span>${p.count} ${p.count===1?'run':'runs'}</span><strong>${p.km.toFixed(2)} km</strong></a>`
+  ).join('')||'<span class="home-note">No runs with a verified city in this region.</span>';
+  // Keep a guest's city out of URLs and browser history.
+  if(local) for(const [i,a] of [...host.querySelectorAll('a')].entries()) {
+    a.onclick=()=>Object.assign(logState,logDefaults,{sport:'',query:cities[i].name});
+  }
+}
+
 function mountJourney(host,list) {
   let disposed=false, cancel=()=>{};
   async function setup() {
@@ -36,7 +48,18 @@ function mountJourney(host,list) {
         return response.json();
       });
       const shapes=await journeyRegions;
-      if(!disposed && host.isConnected) cancel=drawJourney(host,regionalTours(list,shapes));
+      if(disposed || !host.isConnected) return;
+      const regions=regionalTours(list,shapes);
+      if(privateHome() && !regions.some(r=>r.count)) {
+        const cities=cityTour(list);
+        host.innerHTML=`<h2>Journey map</h2>
+          <p class="home-note">${cities.length?'The map covers the Greater Bay Area and Shanxi. Your runs were recorded elsewhere.':'No verified cities in this import.'}</p>
+          ${cities.length?'<div class="journey-landmark" role="group" aria-label="City training logs"></div>':''}`;
+        if(cities.length) journeyCityLinks(host.querySelector('.journey-landmark'),cities);
+        return;
+      }
+      selectedRegion??=privateHome() && !regions[0].count ? 1 : 0;
+      cancel=drawJourney(host,regions);
     } catch {
       if(disposed) return;
       journeyRegions=undefined;
@@ -301,10 +324,7 @@ function drawJourney(host,regions) {
     canvas.setAttribute('aria-label',region.title+' · '+runCount(region.count)+
       (region.cities.length?' in '+region.cities.map(p=>p.name).join(', '):''));
     highlight=-1;
-    info.innerHTML=region.cities.map((p,i)=>
-      `<a href="#analysis?city=${encodeURIComponent(p.name)}" data-place="${i}">
-        <b>${p.name} ↗</b><span>${runCount(p.count)}</span><strong>${p.km.toFixed(2)} km</strong></a>`
-    ).join('')||'<span class="home-note">No runs with a verified city in this region.</span>';
+    journeyCityLinks(info,region.cities);
     for(const [i,a] of [...info.querySelectorAll('a')].entries()) {
       a.onpointerenter=a.onfocus=()=>{highlight=i;hold=true;paint()};
       a.onpointerleave=a.onblur=()=>{highlight=-1;hold=false;paint()};
