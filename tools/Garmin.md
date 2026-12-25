@@ -2,7 +2,7 @@
 
 ## Choose a session
 
-Choose **Demo** to see the public log. Bookmarks to individual activities and tabs open after you choose Demo. **Log in** links to Garmin Connect and opens a private, one-month dashboard from your FIT or ZIP exports. Read the [personal connector guide](Atlas-Connector.md) for file limits, the optional local Personal API client and how data stays separate. Public sync and publishing below apply only to Demo.
+Choose **Demo** to see the public log. Bookmarks to individual activities and tabs open after you choose Demo. **Log in** links to Garmin Connect and opens a private dashboard for the latest 10 runs in your FIT or ZIP exports. Read the [personal connector guide](Atlas-Connector.md) for file limits, the optional local Personal API client and how data stays separate. Public sync and publishing below apply only to Demo.
 
 ## Reading the dashboard
 

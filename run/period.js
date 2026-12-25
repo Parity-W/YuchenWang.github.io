@@ -10,6 +10,8 @@ const dateLabel=s=>activityDate.format(new Date(s));
 const inPeriod=(list,start,end)=>list.filter(r=>r.date>=start&&r.date<=end);
 const dateSpan=(a,b)=>a===b?dateLabel(a):dateLabel(a)+' – '+dateLabel(b);
 function analysisDates(state,all,today) {
+  const range=typeof privateSession==='function' && privateSession() ? sessionDates() : null;
+  if(range) today=range.end;
   const [y,m,d]=today.split('-').map(Number);
   const iso=(y,m,d)=>homeDay(Date.UTC(y,m-1,d));
   const dates=all.map(r=>r.date).filter(validDay).sort();
@@ -27,11 +29,12 @@ function analysisDates(state,all,today) {
     compareEnd=homeDay(Date.parse(start)-oneDay);
     compareStart=homeDay(Date.parse(compareEnd)-(Date.parse(end)-Date.parse(start)));
   }
-  if(typeof privateSession==='function' && privateSession()) {
-    const range=sessionDates();
+  if(range) {
+    if(state.mode==='custom' && (start<range.start || end>range.end)) throw Error('Outside imported dates');
     if(state.mode==='all'||start<range.start) start=range.start;
     if(state.mode==='all'||end>range.end) end=range.end;
-    if(compareStart<range.start) compareStart=compareEnd='';
+    // The ten-run limit can split the oldest day between two activities.
+    if(compareStart<=range.start) compareStart=compareEnd='';
   }
   return {start,end,compareStart,compareEnd,label:dateSpan(start,end)};
 }
@@ -97,9 +100,11 @@ function bestSplits(list) {
 function periodPicker(report) {
   const {mode}=rangeState;
   const range=privateSession()?sessionDates():{start:'1970-01-01',end:homeToday()};
+  const year=range.end.slice(0,4);
+  const labels=privateSession()?{all:'Imported runs',month:homeMonths[+range.end.slice(5,7)-1]+' '+year,year}:{};
   return `<div class="period-top">
     <div class="period-pills" role="group" aria-label="Analysis period">
-      ${periodChoices.map(([key,label])=>`<button data-period="${key}" aria-pressed="${mode===key}">${privateSession()&&key==='all'?'Imported month':label}</button>`).join('')}
+      ${periodChoices.map(([key,label])=>`<button data-period="${key}" aria-pressed="${mode===key}">${labels[key]||label}</button>`).join('')}
     </div>
     <span id="period-caption">${report.label}</span></div>
     <form id="date-filter" hidden>

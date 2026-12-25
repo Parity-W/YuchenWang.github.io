@@ -46,7 +46,7 @@ function overview(selected) {
         <div><dt>Longest</dt><dd>${longest.toFixed(2)} <span>km</span></dd></div>
       </dl>
       <div class="tread-share">${indoor.length ?
-        `<a href="#analysis?type=treadmill">${indoor.length} treadmill runs · ${treadmillKm.toFixed(2)} km ↗</a>
+        `<a href="#analysis?type=treadmill">${indoor.length} treadmill ${indoor.length===1?'run':'runs'} · ${treadmillKm.toFixed(2)} km ↗</a>
         <span class="share-track" aria-hidden="true"><i style="width:${100*treadmillKm/distance}%"></i></span>
         <span>${(100*treadmillKm/distance).toFixed(1)}% of distance</span>` : 'No treadmill runs in these totals'}</div>
     </div>

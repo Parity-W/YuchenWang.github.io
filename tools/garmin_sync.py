@@ -53,11 +53,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def request(path, auth, method="GET"):
+def request(path, auth, method="GET", *, timeout=35):
     opener = urllib.request.build_opener(NoRedirect)
     req = urllib.request.Request(BASE + path, headers={"Authorization": auth}, method=method)
     try:
-        with opener.open(req, timeout=35) as response:
+        with opener.open(req, timeout=timeout) as response:
             data = response.read(MAX_BYTES + 1)
             if len(data) > MAX_BYTES:
                 raise ValueError("Response too large")
@@ -70,9 +70,9 @@ def request(path, auth, method="GET"):
         raise
 
 
-def authorize(key):
+def authorize(key, *, timeout=35):
     raw = request("/personalapitoken-service/personal-api/personal-api-key/token",
-                  "ApiKey " + key, "POST").decode().strip()
+                  "ApiKey " + key, "POST", timeout=timeout).decode().strip()
     if raw.startswith(('"', '{')):
         parsed = json.loads(raw)
         raw = parsed if isinstance(parsed, str) else parsed.get("access_token") or parsed.get("accessToken")

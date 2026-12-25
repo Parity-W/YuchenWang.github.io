@@ -5,10 +5,12 @@ let atlasMode='welcome', sessionRange, loadingSession;
 const privateSession=()=>atlasMode==='private';
 const sessionDates=()=>sessionRange;
 
-function latestMonth(now=new Date()) {
-  const y=now.getFullYear(), m=now.getMonth(), d=now.getDate();
-  const priorDay=Math.min(d,new Date(Date.UTC(y,m,0)).getUTCDate());
-  return {start:homeDay(Date.UTC(y,m-1,priorDay+1)),end:homeDay(Date.UTC(y,m,d))};
+const privateRunLimit=10;
+function privateRuns(feed, today) {
+  // Both readers order runs by start time before removing the exact timestamps.
+  const recent=importActivities(feed).filter(r=>r.date<=today).slice(0,privateRunLimit);
+  const days=recent.map(r=>r.date).sort();
+  return {recent,range:{start:days[0],end:days.at(-1)}};
 }
 
 // Original decorative contours, unrelated to any activity or GPS coordinates.
@@ -54,7 +56,7 @@ async function localFeed(ticket,progress,signal) {
         const item=JSON.parse(line);
         if(item.error) throw Error(item.error);
         if(item.feed) return item;
-        progress(item.done,item.total);
+        progress(item.done,item.total,item.status);
       }
     }
     throw Error('The connector stopped. Start it again and keep its window open.');
@@ -77,7 +79,7 @@ function startAtlas() {
     gate.hidden=true;
     document.body.classList.remove('at-entry');
     el('exit-session').textContent=privateSession()?'End session':'Exit demo';
-    el('session-kind').textContent=privateSession()?'Private · '+dateSpan(sessionRange.start,sessionRange.end):'';
+    el('session-kind').textContent=privateSession()?'Private · '+runs.length+(runs.length===1?' run · ':' runs · ')+dateSpan(sessionRange.start,sessionRange.end):'';
     el('more-runs').hidden=!privateSession();
     render(true,true);
     if(!privateSession()) refreshFeed();
@@ -87,6 +89,7 @@ function startAtlas() {
     atlasMode='welcome';
     loadingSession?.abort();
     loadingSession=null;
+    sessionRange=undefined;
     if(main.dataset.view==='home') leaveHome();
     runs=[]; current=undefined; activeReport=undefined;
     lastUpdate=''; revision=0; awaitingFeed=true;
@@ -114,8 +117,7 @@ function startAtlas() {
   });
 
   function enterPrivate() {
-    sessionRange=latestMonth();
-    el('session-period').textContent='Past month · '+dateSpan(sessionRange.start,sessionRange.end);
+    el('session-period').textContent='Latest '+privateRunLimit+' runs'+(local?'':' from your files');
     choice.hidden=true;
     panel.hidden=false;
     pick.hidden=local;
@@ -130,31 +132,41 @@ function startAtlas() {
     loadingSession=task;
     enterPrivate();
     pick.hidden=true;
+    bar.hidden=false;
     bar.removeAttribute('value');
     status.hidden=false;
     msg.textContent=local?'Connecting to Garmin…':'Reading your activities…';
     back.textContent='Cancel';
-    const update=(done,total)=>{
-      if(task.signal.aborted||!(total>0)) return;
+    const update=(done,total,message)=>{
+      if(task.signal.aborted) return;
+      if(message) {
+        bar.hidden=message.startsWith('[SIGNIN-401]');
+        msg.textContent=message;
+        return;
+      }
+      if(!(total>0)) return;
       bar.max=total;
       bar.value=done;
       const label=local?(total===1?'run':'runs'):(total===1?'file':'files');
       msg.textContent=Math.round(done*100/total)+'% · '+done+' of '+total+' '+label+(local?' synced':' checked');
     };
     try {
-      const result=await read(sessionRange,update,task.signal);
+      const now=new Date(), end=homeDay(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
+      const result=await read({start:'1970-01-01',end},update,task.signal);
       if(task.signal.aborted) return;
       const feed=result.feed;
       if(feed.version!==5) throw Error('Unsupported data format.');
-      const fresh=importActivities(feed).filter(r=>r.date>=sessionRange.start && r.date<=sessionRange.end);
-      if(!fresh.length) throw Error('No eligible runs in this date range.'+(local?'':' Choose recent running activities exported from Garmin.'));
+      const {recent:fresh,range}=privateRuns(feed,end);
+      if(!fresh.length) throw Error(local?'No eligible runs found in Garmin Connect.':'Choose Garmin running activities dated today or earlier.');
+      sessionRange=range;
       let note=fresh.length+(fresh.length===1?' run':' runs')+' · '+fresh.filter(r=>r.laps.length).length+' with splits';
       if(result.skipped) note+=' · '+result.skipped+' skipped';
       if(result.duplicates) note+=' · '+result.duplicates+(result.duplicates===1?' duplicate':' duplicates');
-      if(result.outside) note+=' · '+result.outside+' outside this period';
+      if(result.outside) note+=' · '+result.outside+' outside valid dates';
+      if(feed.activities.length>fresh.length) note+=' · '+(feed.activities.length-fresh.length)+' older runs omitted';
       bar.max=1;bar.value=1;
       msg.textContent=note;
-      await new Promise(resolve=>setTimeout(resolve,420));
+      await new Promise(resolve=>setTimeout(resolve,200));
       if(task.signal.aborted) return;
       runs=fresh;
       current=runs[0];
@@ -202,7 +214,13 @@ function startAtlas() {
     loadingSession?.abort();
     loadingSession=null;
     files.value='';
-    if(local) return endSession();
+    if(local) {
+      // A cancelled or rejected sign-in shuts down the local server.
+      status.hidden=error.hidden=back.hidden=true;
+      el('personal-title').textContent='Session closed';
+      el('session-period').textContent='Open Run-Atlas-Personal.cmd to start again.';
+      return;
+    }
     panel.hidden=true;
     choice.hidden=false;
     el('login').focus();

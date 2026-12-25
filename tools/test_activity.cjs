@@ -5,10 +5,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const app = vm.createContext({sum:values=>values.reduce((a,b)=>a+b,0), clock:String});
-for (const file of ['sport','cities','activity','journey','home','efforts','period','form','log']) {
-  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','run',file+'.js'),'utf8'),app);
+function createApp() {
+  const app = vm.createContext({sum:values=>values.reduce((a,b)=>a+b,0), clock:String});
+  for (const file of ['sport','cities','activity','journey','home','efforts','period','form','log']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'..','run',file+'.js'),'utf8'),app);
+  }
+  return app;
 }
+const app = createApp();
 const base = {date:'2026-11-01',sport:'run',dist:5,pace:290,laps:[],city:'Hong Kong'};
 const treadmill = {date:base.date,sport:'treadmill',dist:3,pace:315,laps:[]};
 const from = (...activities) => app.importActivities({version:4,activities});
@@ -23,6 +27,20 @@ test('a treadmill session and an outdoor run count together on their local day',
   assert.equal(app.sportName(runs[0]),'Run');
   assert.match(app.label(runs[0]),/1 Nov 2026 · Hong Kong/);
   assert.equal(app.label(runs[1]),'1 Nov 2026 · Treadmill');
+});
+
+test('private file sessions keep the newest ten valid starts even across years',()=>{
+  const guest=createApp();
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','run','session.js'),'utf8'),guest);
+  const activities=Array.from({length:13},(_,i)=>({...base,dist:i+1,date:i===0?'2027-01-01':i===1?'2026-10-12':'2024-11-01'}));
+  const feed={version:5,activities};
+  const {recent,range}=guest.privateRuns(feed,'2026-10-12');
+  assert.equal(recent.length,10);
+  assert.equal(recent[0].summary.dist,2);
+  assert.equal(recent[9].summary.dist,11);
+  assert.equal(range.start,'2024-11-01');
+  assert.equal(range.end,'2026-10-12');
+  assert.equal(guest.importActivities(feed).length,13);
 });
 
 test('v5 permits only measured summary dynamics for non-treadmill runs',()=>{
@@ -76,6 +94,50 @@ test('activity types and days are validated before rendering',()=>{
     assert.throws(()=>from({...base,...extra}));
   }
   assert.equal(from({...base,date:'2024-02-29'})[0].date,'2024-02-29');
+});
+
+test('a sparse private import opens on the last run with one bar per activity',()=>{
+  const view=createApp();
+  const dates=['2024-02-29','2024-02-29','2024-01-10','2023-12-31','2023-10-22',
+    '2023-04-18','2022-10-19','2021-10-12','2021-05-03','2020-01-01'];
+  const range={start:dates.at(-1),end:dates[0]};
+  const runs=from(...dates.map((date,i)=>({...(i?base:treadmill),date})));
+  const element={querySelectorAll:()=>[],querySelector:()=>null};
+  Object.assign(view,{runs,privateSession:()=>true,sessionDates:()=>range,homeToday:()=>'2026-01-15',
+    main:{...element},document:{getElementById:()=>element},mountJourney:()=>{},homeList:()=>{},
+    syncStatus:'',option:y=>'<option>'+y+'</option>'});
+  view.showHome();
+  const html=view.main.innerHTML;
+  assert.match(html,/Imported runs/);
+  assert.doesNotMatch(html,/Past month|This week|<option>2026/);
+  assert.equal(html.match(/class="period-bars"[^>]*>(.+?)<\/div>/)[1].match(/<i /g).length,10);
+  assert.match(html,/data-day="2024-02-29"/);
+  assert.match(html,/<h2>Feb 2024<\/h2>/);
+  const report=mode=>view.makeReport(runs,{mode,paceIndex:2},view.homeToday());
+  const all=report('all');
+  assert.equal(all.runs.length,10);
+  assert.equal(all.performance.length,9);
+  assert.ok(all.trend.length<=12);
+  assert.equal(report('year').runs.length,3);
+  assert.equal(report('month').runs.length,2);
+  const picker=view.periodPicker(all);
+  assert.match(picker,/>Imported runs<.*>Feb 2024<.*>2024</);
+  assert.match(picker,/min="2020-01-01" max="2024-02-29"/);
+});
+
+test('private periods stay within the import and omit comparisons cut by its oldest day',()=>{
+  const view=createApp();
+  const range={start:'2024-12-31',end:'2025-01-02'};
+  Object.assign(view,{privateSession:()=>true,sessionDates:()=>range});
+  const dates=(mode,start,end)=>view.analysisDates({mode,start,end},[],'2026-03-31');
+  assert.equal(dates('year').end,range.end);
+  assert.equal(dates('month').compareStart,'');
+  assert.equal(dates('custom','2025-01-01','2025-01-01').compareStart,'');
+  assert.equal(dates('custom',range.end,range.end).compareStart,'2025-01-01');
+  assert.throws(()=>dates('custom','2026-01-01','2026-01-10'));
+  range.start=range.end;
+  assert.equal(dates('month').start,range.end);
+  assert.equal(dates('all').label,'2 Jan 2025');
 });
 
 test('rejects GPS and extra private fields even inside splits',()=>{

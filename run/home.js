@@ -66,8 +66,9 @@ function streakInfo(days, today) {
 }
 
 function homePeriods(dated, days, now) {
-  const millis = Date.parse(now);
   const windowDates = privateHome() ? sessionDates() : null;
+  if (windowDates) now = windowDates.end;
+  const millis = Date.parse(now);
   if (!dated.length && !windowDates) {
     // Distance and sequence remain available even when no days may be disclosed.
     const recent = runs.filter(r => r.synced);
@@ -89,33 +90,33 @@ function homePeriods(dated, days, now) {
   const periods = [
     ['year',String(y),Date.UTC(y,0),Date.UTC(y-1,0),12,n=>new Date(n).getUTCMonth()],
     ['month',homeMonths[m]+' '+y,Date.UTC(y,m),Date.UTC(y,m-1),new Date(Date.UTC(y,m+1,0)).getUTCDate(),n=>new Date(n).getUTCDate()-1],
-    ['week','This week',monday(millis),monday(millis)-7*oneDay,7,n=>(n-monday(millis))/oneDay]
+    ['week',windowDates?'Latest week':'This week',monday(millis),monday(millis)-7*oneDay,7,n=>(n-monday(millis))/oneDay]
   ];
-  const importedStart=windowDates && Date.parse(windowDates.start);
-  if (windowDates) periods[0]=['year','Past month',importedStart,importedStart,
-    1+(millis-importedStart)/oneDay,n=>(n-importedStart)/oneDay];
   const cards = periods.map(([key,title,start,before,size,bin]) => {
+    // One bar per imported run even when the last ten span several years.
+    if (windowDates && key==='year') {
+      return homePeriod(key,'Imported runs',dated,dated.map(r=>r.summary.dist).reverse(),dateSpan(windowDates.start,now));
+    }
     const bars = Array(size).fill(0), items = [], earlier = [];
     for (const r of dated) {
       const n = Date.parse(dayOf(r));
       if (n >= start && n <= millis) { items.push(r); bars[bin(n)] += r.summary.dist; }
       if (n >= before && n < start) earlier.push(r);
     }
-    // A partial preceding month would give a misleading comparison.
-    if (windowDates && (key==='year' || before<importedStart)) {
-      return homePeriod(key,title,items,bars,dateSpan(homeDay(Math.max(start,importedStart)),now));
+    if (windowDates) {
+      return homePeriod(key,title,items,bars,dateSpan(homeDay(Math.max(start,Date.parse(windowDates.start))),now));
     }
     const last = earlier.length ? homeTotals(earlier).km.toFixed(1)+' km' : 'No dated runs';
     return homePeriod(key,title,items,bars,last+' last '+key);
   });
   const streak = streakInfo(days.keys(),millis);
-  return cards.join('')+`<section class="home-card period"><h2>${homeIcon('streak')}Run streak</h2>
+  return cards.join('')+`<section class="home-card period"><h2>${homeIcon('streak')}${windowDates?'Streak at last run':'Run streak'}</h2>
     <div class="period-total">${streak.current} <span>${streak.current === 1 ? 'day' : 'days'}</span></div>
     <div class="week-strip">${[...'MTWTFSS'].map((c,i)=>{
       const day = homeDay(monday(millis)+i*oneDay);
       return `<div class="${days.has(day)?'ran ':''}${day === now?'today':''}"><span>${c}</span><b>${+day.slice(-2)}</b></div>`;
     }).join('')}</div>
-    <div class="period-note">Longest · ${streak.longest} ${streak.longest === 1 ? 'day' : 'days'}</div></section>`;
+    <div class="period-note">${windowDates?'Longest in import':'Longest'} · ${streak.longest} ${streak.longest === 1 ? 'day' : 'days'}</div></section>`;
 }
 
 function homeProfile() {
@@ -254,7 +255,7 @@ function homeList() {
     ${visible.length?`<table><thead><tr><th>Activity</th><th>km</th><th>Time</th><th>Pace /km</th><th class="wide">spm</th></tr></thead>
     <tbody>${visible.map(r=>`<tr><th scope="row"><a href="#analysis/${r.id}">${sportIcon(r)}<span class="home-run-label">${activityText(r,' ↗')}</span></a></th><td>${r.summary.dist.toFixed(2)}</td>
       <td>${clock(r.summary.time)}</td><td>${clock(pace(r.summary))}</td><td class="wide">${measureRun(r,'cad')}</td></tr>`).join('')}</tbody>
-    </table>`:`<p class="home-note">${privateHome() && !runs.length ? 'No runs were imported for the past month.' : 'No runs match these filters.'}</p>`}
+    </table>`:`<p class="home-note">${privateHome() && !runs.length ? 'No runs were imported.' : 'No runs match these filters.'}</p>`}
     ${items.length>page?`<div class="home-pager"><span>${from+1}–${from+visible.length} of ${items.length}</span>
       <button id="home-prev" ${from?'':'disabled'}>← Previous</button><button id="home-next" ${from+page>=items.length?'disabled':''}>Next →</button></div>`:''}`;
   for (const b of area.querySelectorAll('[data-km]')) b.onclick=()=>{
@@ -282,9 +283,9 @@ function showHome() {
   }
   const records=bestSplits(makeReport(runs,{...rangeState,mode:'all'},homeToday()).efforts);
   const ordered=[...days.keys()].sort().reverse();
-  const now=homeToday(), currentYear=now.slice(0,4);
-  const years=[...new Set([currentYear,...ordered.map(day=>day.slice(0,4))])].sort().reverse();
-  if(!years.includes(homeState.year)) homeState.year=currentYear;
+  const now=homeToday(), defaultYear=(privateHome() && ordered.length ? ordered[0] : now).slice(0,4);
+  const years=[...new Set([defaultYear,...ordered.map(day=>day.slice(0,4))])].sort().reverse();
+  if(!years.includes(homeState.year)) homeState.year=defaultYear;
   if(!homeState.month) homeState.month=ordered[0]?.slice(0,7)||'';
   if(!days.has(homeState.day)) homeState.day='';
   main.innerHTML=`<div class="home-layout">

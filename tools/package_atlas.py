@@ -18,7 +18,8 @@ NOTES = """Run Atlas Personal   |   Windows x64
 2. Use your OWN personal API key on your own computer. Type it at the
    hidden prompt and press Enter. Never share your key or put it in chat.
 3. Keep the terminal open. Your browser opens a private local dashboard.
-   Watch the progress bar as your past month of running data loads.
+   Watch the progress bar as your latest 10 runs load. If Garmin rejects
+   sign-in (SIGNIN-401), paste the full key once more in the same terminal.
 4. Choose End session, close the browser tab and close the terminal.
    Keep exported spreadsheets or PDFs private. Closing the tab does
    not delete reports you chose to save.

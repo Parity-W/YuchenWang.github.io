@@ -2,13 +2,16 @@
 """Run Atlas personal connector. Local, non-commercial use with your own account only."""
 import datetime as dt
 import getpass
+import http.client
 import json
 import re
 import secrets
 import select
+import ssl
 import sys
 import threading
 import time
+import urllib.error
 import warnings
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,40 +22,98 @@ import garmin_sync as garmin
 from atlas_laps import extract_laps
 
 
-def month_start(today):
-    """First day of the rolling month ending today, inclusive of today."""
-    previous_end = today.replace(day=1) - dt.timedelta(days=1)
-    return previous_end.replace(day=min(today.day, previous_end.day)) + dt.timedelta(days=1)
+RUN_LIMIT = 10
+SPLIT_BUDGET = 20  # Seconds before we stop starting optional FIT downloads.
 
 
-def _runs(auth, start, end, check):
-    """Limit the search at Garmin, then independently check each local day."""
+# Only these messages can cross the boundary into the browser. Never echo
+# the submitted key, raw response, exception, request or Garmin account.
+class SessionProblem(garmin.SyncError):
+    pass
+
+
+class SignInRejected(SessionProblem):
+    pass
+
+
+def _check_key(key):
+    if isinstance(key, str) and "\x16" in key:
+        raise SessionProblem("[PASTE] Windows sent the Ctrl+V shortcut instead of the key. "
+                             "Use the terminal's Paste menu or right-click to paste.")
+    if (not isinstance(key, str) or not re.fullmatch(r"[!-~]{1,4096}", key)
+            or key.startswith(("'", '"')) or key.endswith(("'", '"'))):
+        raise SessionProblem("[INPUT] Paste only the key. Leave out quotes, spaces and the ApiKey prefix.")
+
+
+def _garmin_call(stage, operation, *args, notify, check):
+    """Allow one retry for a temporary failure, never for an access denial."""
+    # Give a slow retry longer while keeping the socket timeouts at 35s combined.
+    for attempt, timeout in enumerate((12, 23)):
+        check()
+        try:
+            return operation(*args, timeout=timeout)
+        except garmin.RateLimit:
+            raise SessionProblem(f"[{stage}-429] Garmin asked us to wait. Please try again later.") from None
+        except (garmin.SyncError, OSError, http.client.IncompleteRead, ValueError, AttributeError) as exc:
+            # The shared client wraps 401/403. Use only the original numeric
+            # status, never request contents or untrusted error text.
+            http_error = exc.__context__ if isinstance(exc, garmin.SyncError) else exc
+            status = http_error.code if isinstance(http_error, urllib.error.HTTPError) else None
+            cause = getattr(exc, "reason", exc)
+            network = isinstance(exc, (OSError, http.client.IncompleteRead)) and status is None
+            temporary = status in (408, 500, 502, 503, 504) or (
+                network and not isinstance(cause, ssl.SSLError))
+            if not attempt and temporary:
+                action = "sign-in" if stage == "SIGNIN" else "activity search"
+                notify(f"Temporary connection problem. Retrying {action} once…")
+                time.sleep(1)
+                continue
+            if isinstance(status, int) and 100 <= status <= 599:
+                if stage == "SIGNIN" and status == 401:
+                    raise SignInRejected("[SIGNIN-401] Garmin rejected sign-in. Check the full key "
+                                         "and its expiry in Garmin Connect, then restart the launcher.") from None
+                if stage == "SIGNIN" and status == 403:
+                    message = "Access to Garmin sign-in was denied. Check Garmin Connect access and your network."
+                elif stage == "ACTIVITIES":
+                    message = "Sign-in succeeded. Garmin could not return the activity list."
+                else:
+                    message = "The sign-in request failed. Please try again later."
+                raise SessionProblem(f"[{stage}-{status}] {message}") from None
+            if network:
+                raise SessionProblem(f"[{stage}-NETWORK] The connection to Garmin failed. "
+                                     "Check your connection and try again.") from None
+            raise SessionProblem(f"[{stage}-RESPONSE] The launcher could not read Garmin's reply.") from None
+
+
+def _runs(auth, today, check, notify):
+    """Request newest first, keeping all running subtypes including treadmills."""
     owner = None
     seen = set()
-    page_size = 99
-    for offset in range(0, 10000, page_size):
-        query = urlencode(dict(startDate=start.isoformat(), endDate=end.isoformat(),
-                               start=offset, limit=page_size, sortOrder="desc"))
+    selected = []
+    for offset in range(0, 10000, RUN_LIMIT):
+        query = urlencode(dict(start=offset, limit=RUN_LIMIT, sortOrder="desc", activityType="running"))
         path = "/activitylist-service/activities/search/activities?" + query
-        check()
-        batch = json.loads(garmin.request(path, auth))
-        if not isinstance(batch, list) or len(batch) > page_size:
-            raise garmin.SyncError("Invalid calendar response.")
+        raw = _garmin_call("ACTIVITIES", garmin.request, path, auth, notify=notify, check=check)
+        batch = json.loads(raw)
+        if not isinstance(batch, list) or len(batch) > RUN_LIMIT:
+            raise SessionProblem("[ACTIVITIES-FORMAT] Sign-in succeeded. Unexpected activity list format.")
+        previous = len(seen)
         for row in batch:
             uid = str(row.get("activityId"))
-            if not re.fullmatch(r"[1-9][0-9]{0,21}", uid) or uid in seen:
-                raise garmin.SyncError("Invalid or repeated activity.")
+            if not re.fullmatch(r"[1-9][0-9]{0,21}", uid):
+                raise SessionProblem("[ACTIVITIES-ID] Sign-in succeeded. An activity ID was missing or invalid.")
+            if uid in seen:
+                continue  # New uploads can shift the page boundary.
             seen.add(uid)
             kind = (row.get("activityType") or {}).get("typeKey")
             if kind not in garmin.RUN_TYPES:
                 continue
             day = dt.date.fromisoformat(row["startTimeLocal"][:10])
-            if not start <= day <= end:
+            if not garmin.START <= day.isoformat() <= today.isoformat():
                 continue
-            # This is a separate client, never a call to the owner's publishing job.
             account = row.get("ownerDisplayName")
             if not isinstance(account, str) or not account or owner not in (None, account):
-                raise garmin.SyncError("Could not verify a single Garmin account.")
+                raise SessionProblem("[ACTIVITIES-OWNER] Sign-in succeeded. The activities could not be verified as belonging to one account.")
             owner = account
             run = garmin.metrics(row.get("distance"), row.get("duration"),
                                  row.get("averageRunningCadenceInStepsPerMinute"))
@@ -63,52 +124,76 @@ def _runs(auth, start, end, check):
             if city:
                 run["city"] = city
             garmin.add_form(run, row)
-            yield uid, run
-        if len(batch) < page_size:
-            return
-    raise garmin.SyncError("Garmin returned too many pages.")
+            # Use the start time only for ordering. Never forward it or the ID.
+            stamp = row.get("startTimeGMT") or row["startTimeLocal"]
+            selected.append((stamp.replace("T", " "), uid, run))
+        if len(selected) >= RUN_LIMIT or len(batch) < RUN_LIMIT:
+            selected.sort(key=lambda item: item[0], reverse=True)
+            return [(uid, run) for _, uid, run in selected[:RUN_LIMIT]]
+        if len(seen) == previous:
+            raise SessionProblem("[ACTIVITIES-PAGES] Garmin returned the same page again.")
+    raise SessionProblem("[ACTIVITIES-PAGES] Garmin returned too many activity pages.")
 
 
-def _download_laps(uid, auth):
+def _download_laps(uid, auth, timeout):
     """Decode the run file locally, without a separate SDK installation."""
     try:
-        raw = garmin.request("/download-service/files/activity/" + uid, auth)
+        raw = garmin.request("/download-service/files/activity/" + uid, auth, timeout=timeout)
         return extract_laps(raw)
-    except garmin.SyncError:
-        raise
-    except (OSError, ValueError):
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise
+        return []
+    except ValueError:
         return []
 
 
-def personal_feed(key, today, progress, *, check=lambda: None):
+def personal_feed(key, today, progress, *, check=lambda: None, notify=lambda message: None, reprompt=None):
     """Build a new in-memory v5 feed. Progress counts completed run summaries."""
-    if not isinstance(key, str) or not re.fullmatch(r"[!-~]{1,4096}", key):
-        raise garmin.SyncError("Invalid key format.")
-    check()
-    auth = garmin.authorize(key)
+    _check_key(key)
+    try:
+        auth = _garmin_call("SIGNIN", garmin.authorize, key, notify=notify, check=check)
+    except SignInRejected:
+        if reprompt is None:
+            raise
+        notify("[SIGNIN-401] Garmin rejected sign-in. In the terminal, paste the full key again or press Enter to cancel.")
+        key = reprompt()
+        if not key:
+            raise SessionProblem("[SIGNIN-401] Sign-in cancelled. Restart the launcher to try again.") from None
+        _check_key(key)
+        notify("Connecting to Garmin…")
+        auth = _garmin_call("SIGNIN", garmin.authorize, key, notify=notify, check=check)
     del key
-    runs = sorted(_runs(auth, month_start(today), today, check),
-                  key=lambda p: p[1]["date"], reverse=True)
+    notify(f"Connected to Garmin. Finding your latest {RUN_LIMIT} runs…")
+    try:
+        runs = _runs(auth, today, check, notify)
+    except (ValueError, AttributeError, KeyError, TypeError):
+        raise SessionProblem("[ACTIVITIES-DATA] Sign-in succeeded. A run had unreadable activity data.") from None
     progress(0, len(runs))
+    deadline = time.monotonic() + SPLIT_BUDGET
     splits = True
     next_request = 0.0
     for i, (uid, run) in enumerate(runs, 1):
-        if splits and i <= garmin.MAX_FILES:
+        if splits and next_request < deadline and time.monotonic() < deadline:
             # Follow the public importer's pacing. Recheck the tab after waiting.
             time.sleep(max(0.0, next_request - time.monotonic()))
             check()
-            next_request = time.monotonic() + .8
+            now = time.monotonic()
+            next_request = now + .8
             try:
-                laps = _download_laps(uid, auth)
+                laps = _download_laps(uid, auth, timeout=min(8, max(1, deadline - now)))
                 if laps and garmin.compatible(run, laps):
                     run["laps"] = laps
-            except garmin.SyncError:
-                # Stop further file requests on throttling or a denied download.
+            except (garmin.SyncError, OSError, http.client.IncompleteRead):
+                # Stop further file requests on timeout, throttling or denial.
                 # The verified summaries remain useful even without splits.
                 splits = False
         progress(i, len(runs))
     feed = {"version": garmin.VERSION, "activities": [run for _, run in runs]}
-    garmin.validate(feed)
+    try:
+        garmin.validate(feed)
+    except garmin.SyncError:
+        raise SessionProblem("[VALIDATION] Sign-in succeeded. The imported data failed a local consistency check.") from None
     return feed
 
 
@@ -172,6 +257,29 @@ class _Session(BaseHTTPRequestHandler):
         if select.select([self.connection], [], [], 0)[0]:
             raise _TabClosed
 
+    def _wait_for_key(self):
+        # A hidden terminal prompt can block even after Cancel in the browser.
+        # Allow the single-use server to close in that case, without sending a key.
+        ready = threading.Event()
+        result = []
+
+        def prompt():
+            try:
+                result.append(self.server.reprompt())
+            except (Exception, KeyboardInterrupt):
+                pass  # A closed terminal cancels the attempt.
+            finally:
+                ready.set()
+
+        threading.Thread(target=prompt, daemon=True).start()
+        expires = time.monotonic() + 120
+        while not ready.wait(.25):
+            self._check_open()
+            if time.monotonic() >= expires:
+                raise SessionProblem("[SIGNIN-401] The prompt expired. Start the launcher again.")
+        self._check_open()
+        return result.pop() if result else None
+
     def _line(self, **fields):
         self._check_open()
         try:
@@ -194,36 +302,41 @@ class _Session(BaseHTTPRequestHandler):
             pending, self.server.key = [self.server.key], None
             self.server.secret = None
             self.server.busy = True
+        loaded = False
         try:
             self._headers(200, "application/x-ndjson")
             def progress(done, total):
                 self._line(done=done, total=total)
 
-            feed = personal_feed(pending.pop(), dt.date.today(), progress, check=self._check_open)
+            feed = personal_feed(pending.pop(), dt.date.today(), progress, check=self._check_open,
+                                 notify=lambda message: self._line(status=message),
+                                 reprompt=self._wait_for_key if self.server.reprompt else None)
             self._line(feed=feed)
+            loaded = True
         except _TabClosed:
             pass
-        except garmin.RateLimit:
-            self._line(error="Garmin is rate limiting requests. Please try again later.")
+        except SessionProblem as exc:
+            self._line(error=str(exc))
         except garmin.SyncError:
-            self._line(error="Garmin could not verify access or activities. Check your key and retry.")
+            self._line(error="[SYNC] The connector could not finish processing the activities.")
         except Exception:
-            self._line(error="Could not load Garmin data. Check your connection and retry.")
+            self._line(error="[LOCAL] The connector stopped while preparing the dashboard.")
         finally:
             # Keep serving local map assets for this browser session.
-            self.server.expires = time.monotonic() + 20 * 60
+            self.server.expires = time.monotonic() + (20 * 60 if loaded else 0)
             self.server.busy = False
 
 
 class LocalAtlas(ThreadingHTTPServer):
     timeout = 1
 
-    def __init__(self, key):
+    def __init__(self, key, reprompt=None):
         super().__init__(("127.0.0.1", 0), _Session)
         self.host = f"127.0.0.1:{self.server_port}"
         self.lock = threading.Lock()
         self.secret = secrets.token_urlsafe(32)
         self.key = key
+        self.reprompt = reprompt
         self.busy = False
         self.expires = time.monotonic() + 120
 
@@ -249,19 +362,39 @@ def check_package():
         raise SystemExit("Dashboard files are missing. Extract the whole package first.")
 
 
+def _prompt_key():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        while True:
+            key = getpass.getpass("Your Garmin Personal API key (hidden): ").strip()
+            if not key:
+                return
+            try:
+                _check_key(key)
+                return key
+            except SessionProblem as exc:
+                print(exc)
+                print("Nothing was sent to Garmin. Try again or press Enter to cancel.")
+
+
+def _retry_key():
+    print("[SIGNIN-401] Garmin rejected sign-in. Check the key and its expiry in Garmin Connect.")
+    print("Paste the complete key once more, or press Enter to cancel.")
+    return _prompt_key()
+
+
 def main():
     if len(sys.argv) != 1:
         raise SystemExit("Run without arguments. Enter your key at the private prompt.")
     check_package()
-    print("Run Atlas  |  Personal session  |  Past month")
+    print(f"Run Atlas  |  Personal session  |  Latest {RUN_LIMIT} runs")
     print("Use your own Garmin key on your computer. Input is hidden.")
     print("Only Garmin receives your key. Press Enter with no key to cancel.")
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        key = getpass.getpass("Your Garmin Personal API key (hidden): ").strip()
+    print("Paste only the key using the terminal's Paste menu. Do not include ApiKey or quotes.")
+    key = _prompt_key()
     if not key:
         return
-    with LocalAtlas(key) as server:
+    with LocalAtlas(key, reprompt=_retry_key) as server:
         del key
         print("Opening a local dashboard. Keep this terminal open. Press Ctrl+C to stop.")
         server.run()

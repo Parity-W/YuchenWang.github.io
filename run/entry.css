@@ -52,7 +52,7 @@
 #personal #entry-back:hover {color:white;text-decoration:underline;}
 #personal #entry-error {color:#ffdeac;margin-bottom:6px;}
 #personal.drag {outline:3px dashed var(--lime);outline-offset:5px;}
-#sync-progress progress {display:block;width:100%;height:12px;accent-color:var(--lime);border:none;border-radius:10px;overflow:hidden;background:#ffffff26;}
+#sync-progress progress:not([hidden]) {display:block;width:100%;height:12px;accent-color:var(--lime);border:none;border-radius:10px;overflow:hidden;background:#ffffff26;}
 #sync-progress progress::-webkit-progress-bar {background:#ffffff18;}
 #sync-progress progress::-webkit-progress-value {background:var(--lime);}
 #sync-progress progress::-moz-progress-bar {background:var(--lime);}
