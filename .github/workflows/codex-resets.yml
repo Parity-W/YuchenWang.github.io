@@ -1,0 +1,58 @@
+name: Codex reset announcements
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/codex-resets.yml'
+      - 'js/codex-resets.mjs'
+      - 'tools/test_codex_resets.mjs'
+
+permissions:
+  contents: write
+concurrency:
+  group: codex-reset-feed
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'Parity-W/YuchenWang.github.io' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /js/codex-resets.mjs
+            /tools/test_codex_resets.mjs
+      - name: Check time zones and read Tibo's latest reset announcement
+        run: |
+          node --test tools/test_codex_resets.mjs
+          node --input-type=module > "$RUNNER_TEMP/latest.json" <<'JS'
+          import { fetchNotice } from './js/codex-resets.mjs';
+          console.log(JSON.stringify(await fetchNotice(), null, 2));
+          JS
+      - name: Save changes to the public fallback feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git init -q -b codex-resets "$RUNNER_TEMP/feed"
+          cd "$RUNNER_TEMP/feed"
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          refs=$(git ls-remote --heads origin refs/heads/codex-resets)
+          if [[ -n "$refs" ]]; then
+            git fetch --depth=1 origin refs/heads/codex-resets
+            git switch --detach FETCH_HEAD
+          fi
+          cp "$RUNNER_TEMP/latest.json" latest.json
+          git add -- latest.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'Update Codex reset announcement'
+            git push origin HEAD:refs/heads/codex-resets
+          fi
