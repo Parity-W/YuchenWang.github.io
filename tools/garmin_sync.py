@@ -316,7 +316,8 @@ def build(rows, previous, fetch_laps, retry=False):
         elif (retry or backlog) and not old["laps"]:
             retry_keys.append(uid)
     if retry_keys:
-        offset = (int(dt.datetime.now(dt.timezone.utc).timestamp()) // 300 * MAX_FILES) % len(retry_keys)
+        # Advance one batch per day, even when the job starts at the same time.
+        offset = (dt.datetime.now(dt.timezone.utc).toordinal() * MAX_FILES) % len(retry_keys)
         retry_keys = retry_keys[offset:] + retry_keys[:offset]
     batch = set((missing + retry_keys)[:MAX_FILES])
     activities = []
@@ -380,11 +381,10 @@ def main():
         print("Waiting for the GARMIN_API_KEY repository secret.")
         return
     auth = authorize(key)
-    now = dt.datetime.now(dt.timezone.utc)
-    retry = os.environ.get("GITHUB_EVENT_NAME") != "schedule" or now.hour == 0
     rows = [row for row in search(auth)
             if (row.get("activityType") or {}).get("typeKey") in RUN_TYPES]
-    result = build(rows, previous, paced_downloads(auth), retry=retry)
+    # Retry missing splits on each daily or manual check, even if Actions starts late.
+    result = build(rows, previous, paced_downloads(auth), retry=True)
     counts = visibility_coverage(rows)
     print("Garmin visibility: {public} public, {restricted} restricted, {unknown} unknown.".format(**counts))
     if result != previous:

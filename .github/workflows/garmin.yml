@@ -3,7 +3,8 @@ name: Garmin running metrics
 on:
   workflow_dispatch:
   schedule:
-    - cron: '2-57/5 * * * *'
+    # 04:00 UTC is noon in Hong Kong and mainland China.
+    - cron: '0 4 * * *'
   push:
     branches: [master]
     paths:

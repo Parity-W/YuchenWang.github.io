@@ -1,5 +1,6 @@
 import io
 import json
+import tempfile
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -257,6 +258,38 @@ class TestGarmin(unittest.TestCase):
         for revision in ("2026-12-01", -1, None, True):
             with self.assertRaises(api.SyncError):
                 api.validate({**improved, "revision": revision})
+
+    def test_delayed_daily_sync_imports_new_run_and_retries_missing_splits(self):
+        previous = api.build([activity()], {}, lambda _: [])
+        latest = activity(activityId=67890, startTimeLocal="2026-12-02 09:10:00")
+        delayed = api.dt.datetime(2026, 12, 2, 5, 15, tzinfo=api.dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as folder:
+            path = api.Path(folder) / "garmin.json"
+            path.write_text(json.dumps(previous), "utf8")
+            with patch.dict(api.os.environ, GARMIN_API_KEY="test-only", GITHUB_EVENT_NAME="schedule"), \
+                 patch.object(api.sys, "argv", ["garmin_sync.py", str(path)]), \
+                 patch.object(api.dt, "datetime") as clock, \
+                 patch.object(api, "authorize", return_value="test-token"), \
+                 patch.object(api, "search", return_value=[latest, activity()]), \
+                 patch.object(api, "paced_downloads", return_value=lambda _: api.extract_laps(sample())), \
+                 patch("builtins.print"):
+                clock.now.return_value = delayed
+                api.main()
+            feed = json.loads(path.read_text("utf8"))
+        self.assertEqual(feed["revision"], previous["revision"] + 1)
+        self.assertEqual([len(r["laps"]) for r in feed["activities"]], [2, 2])
+        api.validate(feed)
+
+    def test_daily_retry_rotates_through_large_backlogs(self):
+        rows = [activity(activityId=i, duration=503+i) for i in range(4)]
+        previous = api.build(rows, {}, lambda _: [])
+        noon = api.dt.datetime(2026, 12, 1, 4, tzinfo=api.dt.timezone.utc)
+        calls = []
+        with patch.object(api, "MAX_FILES", 2), patch.object(api.dt, "datetime") as clock:
+            for day in (0, 1):
+                clock.now.return_value = noon + api.dt.timedelta(days=day)
+                api.build(rows, previous, calls.append, retry=True)
+        self.assertCountEqual(calls, ["0", "1", "2", "3"])
 
     def test_recorded_splits_after_distance_adjustment(self):
         original = api.extract_laps(sample())
