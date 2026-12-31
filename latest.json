@@ -1,8 +1,8 @@
 {
-  "id": "2138086935554113935",
+  "id": "2138488687654748540",
   "banked": false,
-  "announced": "2026-12-30T01:37:03.000Z",
-  "scheduled": false,
-  "target": null,
-  "suffix": ""
+  "announced": "2026-12-31T04:13:28.000Z",
+  "scheduled": true,
+  "target": "2027-01-01T08:00:00.000Z",
+  "suffix": " 左右"
 }
